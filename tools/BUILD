@@ -64,6 +64,13 @@ py_binary(
     ],
 )
 
+py_binary(
+    name = "sign_extension",
+    srcs = ["sign_extension.py"],
+    main = "sign_extension.py",
+    visibility = ["//visibility:public"],
+)
+
 py_console_script_binary(
     name = "pdoc",
     pkg = "@pip_deps//pdoc:pkg",

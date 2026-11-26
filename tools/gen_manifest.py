@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 import argparse
+import hashlib
 import json
 import os
+import re
 import sys
 
 # Ensure external repos with protos (e.g. moosync) are in sys.path
@@ -19,6 +21,15 @@ except ImportError:
 
 
 VALID_HASH_ALGORITHMS = {"sha256", "sha512", "md5"}
+REVERSE_DOMAIN_RE = re.compile(r"^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*){2,}$")
+
+
+def compute_sha256(file_path):
+    h = hashlib.sha256()
+    with open(file_path, "rb") as f:
+        while chunk := f.read(65536):
+            h.update(chunk)
+    return h.hexdigest()
 
 
 def normalize_directory(path_str):
@@ -54,7 +65,9 @@ def main():
     parser.add_argument("--display-name", default="", help="Display name")
     parser.add_argument("--version", default="0.0.0", help="Version")
     parser.add_argument("--entry", default="", help="Entry wasm filename")
+    parser.add_argument("--entry-path", default="", help="Path to entry wasm file for hashing")
     parser.add_argument("--icon", default="", help="Icon filename")
+    parser.add_argument("--icon-path", default="", help="Path to icon file for hashing")
     parser.add_argument("--author", default="", help="Author")
     parser.add_argument("--description", default="", help="Description")
 
@@ -72,14 +85,23 @@ def main():
 
     args = parser.parse_args()
 
+    if not REVERSE_DOMAIN_RE.fullmatch(args.name):
+        raise ValueError(
+            f"Invalid package_name '{args.name}': must be a reverse-domain identifier like 'app.moosync.spotify'"
+        )
+
     m = extensions_pb2.ExtensionManifest()
     m.moosync_extension = True
-    m.name = args.name
+    m.package_name = args.name
     m.display_name = args.display_name
     m.version = args.version
     m.extension_entry = args.entry
+    if args.entry_path:
+        m.file_hashes[os.path.basename(args.entry)] = compute_sha256(args.entry_path)
     if args.icon:
         m.icon = args.icon
+        if args.icon_path:
+            m.file_hashes[os.path.basename(args.icon)] = compute_sha256(args.icon_path)
     if args.author:
         m.author = args.author
     if args.description:

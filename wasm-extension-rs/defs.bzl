@@ -5,6 +5,7 @@ Wasm extension rules for Rust.
 load("@rules_rust//rust:defs.bzl", "rust_binary")
 load("//:manifest_pb.bzl", "generate_manifest_pb")
 load("//:package_extension.bzl", "package_extension")
+load("//tools:optimize_wasm.bzl", "optimize_wasm")
 
 def rust_extension(
         name,
@@ -20,6 +21,8 @@ def rust_extension(
         allowed_paths = None,
         binaries = None,
         scopes = None,
+        opt = True,
+        signing_key = None,
         **kwargs):
     """
     Builds a Wasm extension from Rust sources.
@@ -65,10 +68,18 @@ def rust_extension(
     )
 
     native.genrule(
-        name = name + "_wasm",
+        name = name + "_raw_wasm",
         srcs = [":" + name + "_wasm_bin"],
-        outs = [name + ".wasm"],
+        outs = [name + ".raw.wasm"],
         cmd = "cp $< $@",
+        visibility = ["//visibility:private"],
+    )
+
+    optimize_wasm(
+        name = name + "_wasm",
+        src = ":" + name + "_raw_wasm",
+        out_name = name + ".wasm",
+        opt = opt,
         visibility = ["//visibility:private"],
     )
 
@@ -81,6 +92,8 @@ def rust_extension(
     package_extension(
         name = name,
         extension_target = ":" + name + "_unpacked",
+        package_name = package_name,
+        signing_key = signing_key,
         visibility = kwargs.get("visibility"),
     )
 

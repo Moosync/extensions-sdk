@@ -230,6 +230,9 @@ use_repo(host_crates, "host_crates")
 
 register_toolchains("//prost_toolchain:prost_toolchain_wasi")
 
+signing = use_extension("//:signing.bzl", "signing")
+use_repo(signing, "signing_config")
+
 pip = use_extension("@rules_python//python/extensions:pip.bzl", "pip")
 pip.parse(
     hub_name = "pypi_moounit",

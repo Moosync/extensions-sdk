@@ -7,6 +7,7 @@ load("@pypi_moounit//:requirements.bzl", "requirement")
 load("@rules_python//python:defs.bzl", "PyInfo")
 load("//:manifest_pb.bzl", "generate_manifest_pb")
 load("//:package_extension.bzl", "package_extension")
+load("//tools:optimize_wasm.bzl", "optimize_wasm")
 
 def _py_wasm_extension_impl(ctx):
     extism_py = ctx.executable._extism_py
@@ -230,6 +231,8 @@ def py_extension(
         binaries = None,
         scopes = None,
         main = None,
+        opt = True,
+        signing_key = None,
         **kwargs):
     """
     Builds a Wasm extension from Python sources.
@@ -295,13 +298,21 @@ def py_extension(
     )
 
     _py_wasm_extension(
-        name = name + "_wasm",
+        name = name + "_raw_wasm",
         srcs = srcs,
         main = main,
         deps = deps + [Label("//wasm-extension-py:moosync_edk")],
         data = data,
         visibility = ["//visibility:private"],
         **kwargs
+    )
+
+    optimize_wasm(
+        name = name + "_wasm",
+        src = ":" + name + "_raw_wasm",
+        out_name = name + ".wasm",
+        opt = opt,
+        visibility = ["//visibility:private"],
     )
 
     native.filegroup(
@@ -313,6 +324,8 @@ def py_extension(
     package_extension(
         name = name,
         extension_target = ":" + name + "_unpacked",
+        package_name = package_name,
+        signing_key = signing_key,
         visibility = kwargs.get("visibility"),
     )
 

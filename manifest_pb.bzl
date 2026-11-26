@@ -153,9 +153,14 @@ def _moosync_extension_package_impl(ctx):
     args.add("--display-name", expand(ctx.attr.display_name_val) if ctx.attr.display_name_val else "")
     args.add("--version", expand(ctx.attr.version_val) if ctx.attr.version_val else "0.0.0")
     args.add("--entry", ctx.file.extension_entry.basename)
+    args.add("--entry-path", ctx.file.extension_entry.path)
 
+    manifest_inputs = [ctx.file.extension_entry]
     if icon_val:
         args.add("--icon", icon_val)
+        if ctx.file.icon_file:
+            args.add("--icon-path", ctx.file.icon_file.path)
+            manifest_inputs.append(ctx.file.icon_file)
 
     if ctx.attr.hosts_json:
         args.add("--hosts-json", ctx.attr.hosts_json)
@@ -182,7 +187,7 @@ def _moosync_extension_package_impl(ctx):
             args.add("--scope", expand(scope))
 
     ctx.actions.run(
-        inputs = [ctx.file.extension_entry],
+        inputs = manifest_inputs,
         outputs = [out_pb],
         executable = ctx.executable._gen_manifest,
         arguments = [args],
@@ -224,6 +229,22 @@ moosync_extension_package = rule(
     },
 )
 
+def _validate_reverse_domain(package_name):
+    if not package_name or type(package_name) != "string":
+        fail("package_name is required and must be a reverse-domain string like 'app.moosync.spotify'")
+    parts = package_name.split(".")
+    if len(parts) < 3:
+        fail("Invalid package_name '{}': must be a reverse-domain with at least 3 segments (e.g. 'app.moosync.spotify')".format(package_name))
+    for part in parts:
+        if not part:
+            fail("Invalid package_name '{}': empty segment".format(package_name))
+        first = part[0]
+        if not (first >= "a" and first <= "z"):
+            fail("Invalid package_name '{}': each segment must start with a lowercase letter".format(package_name))
+        for ch in part.elems():
+            if not ((ch >= "a" and ch <= "z") or (ch >= "0" and ch <= "9") or ch == "_"):
+                fail("Invalid package_name '{}': segments may only contain lowercase letters, digits, and '_'".format(package_name))
+
 def generate_manifest_pb(
         name,
         display_name = None,
@@ -249,6 +270,9 @@ def generate_manifest_pb(
         if type(arg) == "string":
             return arg.startswith("//") or arg.startswith(":") or arg.startswith("@")
         return True
+
+    if not package_name or not is_file_like(package_name):
+        _validate_reverse_domain(package_name)
 
     pkg_args = {}
 

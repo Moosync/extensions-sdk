@@ -7,6 +7,7 @@ load("@aspect_rules_ts//ts:defs.bzl", "ts_project")
 load("@rules_shell//shell:sh_binary.bzl", "sh_binary")
 load("//:manifest_pb.bzl", "generate_manifest_pb")
 load("//:package_extension.bzl", "package_extension")
+load("//tools:optimize_wasm.bzl", "optimize_wasm")
 
 def js_wasm_extension(
         name,
@@ -25,7 +26,9 @@ def js_wasm_extension(
         allowed_hosts = None,
         allowed_paths = None,
         binaries = None,
-        scopes = None):
+        scopes = None,
+        opt = True,
+        signing_key = None):
     """
     Builds a Wasm extension from TypeScript sources.
     """
@@ -151,13 +154,13 @@ EOF
 
     # Wasm generation
     native.genrule(
-        name = name + "_wasm",
+        name = name + "_raw_wasm",
         srcs = [
             bundle_name + ".js",
             Label("//wasm-extension-js:src/plugin.d.ts"),
             Label("@binaryen_tool//:bin_files"),
         ],
-        outs = [name + ".wasm"],
+        outs = [name + ".raw.wasm"],
         cmd = """
             BINS="$(locations {})"
             FIRST_BIN=$${{BINS%% *}}
@@ -174,6 +177,14 @@ EOF
         visibility = ["//visibility:private"],
     )
 
+    optimize_wasm(
+        name = name + "_wasm",
+        src = ":" + name + "_raw_wasm",
+        out_name = name + ".wasm",
+        opt = opt,
+        visibility = ["//visibility:private"],
+    )
+
     native.filegroup(
         name = name + "_unpacked",
         srcs = [":" + name + "_wasm"] + manifest_pb_targets,
@@ -183,6 +194,8 @@ EOF
     package_extension(
         name = name,
         extension_target = ":" + name + "_unpacked",
+        package_name = package_name,
+        signing_key = signing_key,
         visibility = visibility,
     )
 
