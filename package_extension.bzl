@@ -23,6 +23,7 @@ def _package_extension_impl(ctx):
         inputs = inputs,
         outputs = [out_msxt],
         arguments = [args],
+        use_default_shell_env = True,
         mnemonic = "PackageMoosyncExtension",
         progress_message = "Packaging %s" % out_msxt.short_path,
     )

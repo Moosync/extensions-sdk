@@ -12,6 +12,7 @@ def rust_extension(
         srcs,
         deps = [],
         data = [],
+        bundle_files = [],
         edition = "2024",
         display_name = None,
         package_name = None,
@@ -51,7 +52,7 @@ def rust_extension(
         allowed_paths = allowed_paths,
         binaries = binaries,
         scopes = scopes,
-        data = data,
+        data = data + bundle_files,
         visibility = kwargs.get("visibility"),
         wasm_target = ":" + name + "_wasm",
     )
@@ -85,7 +86,7 @@ def rust_extension(
 
     native.filegroup(
         name = name + "_unpacked",
-        srcs = [":" + name + "_wasm"] + manifest_pb_targets,
+        srcs = [":" + name + "_wasm"] + manifest_pb_targets + bundle_files,
         visibility = kwargs.get("visibility"),
     )
 

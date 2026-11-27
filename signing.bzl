@@ -3,8 +3,20 @@ Module extension for configuring a repository-wide OpenPGP signing key for Moosy
 """
 
 def _signing_config_repo_impl(ctx):
+    has_key = False
     if ctx.attr.key:
         ctx.symlink(ctx.attr.key, "signing_key.asc")
+        has_key = True
+    else:
+        env_key = ctx.os.environ.get("EXTENSION_SIGNING_KEY", "").strip()
+        if env_key:
+            if "-----BEGIN PGP" in env_key:
+                ctx.file("signing_key.asc", env_key + "\n")
+            else:
+                ctx.symlink(env_key, "signing_key.asc")
+            has_key = True
+
+    if has_key:
         ctx.file("BUILD.bazel", """
 filegroup(
     name = "key",
@@ -26,6 +38,7 @@ _signing_config_repo = repository_rule(
     attrs = {
         "key": attr.label(allow_single_file = True),
     },
+    environ = ["EXTENSION_SIGNING_KEY"],
 )
 
 def _signing_impl(ctx):

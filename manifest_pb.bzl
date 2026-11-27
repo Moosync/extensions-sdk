@@ -162,6 +162,12 @@ def _moosync_extension_package_impl(ctx):
             args.add("--icon-path", ctx.file.icon_file.path)
             manifest_inputs.append(ctx.file.icon_file)
 
+    for data_file in ctx.files.data:
+        if ctx.file.icon_file and data_file == ctx.file.icon_file:
+            continue
+        args.add("--extra-file", data_file.path)
+        manifest_inputs.append(data_file)
+
     if ctx.attr.hosts_json:
         args.add("--hosts-json", ctx.attr.hosts_json)
     elif ctx.attr.allowed_hosts_val:

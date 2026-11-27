@@ -68,6 +68,12 @@ def main():
     parser.add_argument("--entry-path", default="", help="Path to entry wasm file for hashing")
     parser.add_argument("--icon", default="", help="Icon filename")
     parser.add_argument("--icon-path", default="", help="Path to icon file for hashing")
+    parser.add_argument(
+        "--extra-file",
+        action="append",
+        default=[],
+        help="Additional bundled file path for hashing into file_hashes",
+    )
     parser.add_argument("--author", default="", help="Author")
     parser.add_argument("--description", default="", help="Description")
 
@@ -102,6 +108,8 @@ def main():
         m.icon = args.icon
         if args.icon_path:
             m.file_hashes[os.path.basename(args.icon)] = compute_sha256(args.icon_path)
+    for extra_path in args.extra_file:
+        m.file_hashes[os.path.basename(extra_path)] = compute_sha256(extra_path)
     if args.author:
         m.author = args.author
     if args.description:

@@ -56,6 +56,24 @@ def add_file_deterministic(zf: zipfile.ZipFile, src_path: str, arcname: str) -> 
         zf.writestr(info, f.read())
 
 
+def resolve_signing_key_path(signing_key_arg: str, workdir: str) -> str:
+    if signing_key_arg and os.path.isfile(signing_key_arg) and os.path.getsize(signing_key_arg) > 0:
+        return signing_key_arg
+
+    env_key = os.environ.get("EXTENSION_SIGNING_KEY", "").strip()
+    if not env_key:
+        return ""
+    if os.path.isfile(env_key) and os.path.getsize(env_key) > 0:
+        return env_key
+
+    key_path = os.path.join(workdir, "env_signing_key.asc")
+    with open(key_path, "w", encoding="utf-8") as f:
+        f.write(env_key)
+        if not env_key.endswith("\n"):
+            f.write("\n")
+    return key_path
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Package and optionally GPG-sign a .msxt extension")
     parser.add_argument("--out", required=True, help="Output .msxt file path")
@@ -73,9 +91,10 @@ def main() -> None:
         sys.exit(1)
 
     with tempfile.TemporaryDirectory(prefix="moosync_pkg_") as workdir:
-        if args.signing_key and os.path.isfile(args.signing_key) and os.path.getsize(args.signing_key) > 0:
+        key_path = resolve_signing_key_path(args.signing_key, workdir)
+        if key_path:
             asc_path = os.path.join(workdir, "manifest.pb.asc")
-            sign_manifest(by_basename["manifest.pb"], args.signing_key, asc_path)
+            sign_manifest(by_basename["manifest.pb"], key_path, asc_path)
             by_basename["manifest.pb.asc"] = asc_path
 
         os.makedirs(os.path.dirname(os.path.abspath(args.out)), exist_ok=True)
