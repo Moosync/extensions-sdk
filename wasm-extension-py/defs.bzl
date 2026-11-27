@@ -5,8 +5,7 @@ Wasm extension rules for Python.
 load("@aspect_rules_py//py:defs.bzl", "py_binary")
 load("@pypi_moounit//:requirements.bzl", "requirement")
 load("@rules_python//python:defs.bzl", "PyInfo")
-load("//:manifest_pb.bzl", "generate_manifest_pb")
-load("//:package_extension.bzl", "package_extension")
+load("//:platform_transition.bzl", "build_extension_packages")
 load("//tools:optimize_wasm.bzl", "optimize_wasm")
 
 def _py_wasm_extension_impl(ctx):
@@ -219,9 +218,10 @@ expose_pyi = rule(
 
 def py_extension(
         name,
-        srcs,
+        srcs = None,
         deps = [],
         data = [],
+        bundle_files = [],
         display_name = None,
         package_name = None,
         version = None,
@@ -233,28 +233,70 @@ def py_extension(
         main = None,
         opt = True,
         signing_key = None,
+        platforms = None,
+        os = None,
+        arch = None,
         **kwargs):
     """
     Builds a Wasm extension from Python sources.
-
-    Args:
-        name: The name of the target.
-        srcs: Source files.
-        deps: Dependencies.
-        data: Data dependencies.
-        display_name: Display name of the extension.
-        package_name: Package name of the extension (mapped to name in json).
-        version: Version of the extension.
-        icon: Icon of the extension. Can be file path or label.
-        allowed_hosts: List of allowed hosts.
-        allowed_paths: Dict of allowed paths.
-        scopes: List of provider scopes.
-        main: Entry point file. Defaults to name + ".py".
-        **kwargs: Additional arguments to pass to the rule.
     """
 
-    manifest_pb_targets = generate_manifest_pb(
+    def _compile_wasm(variant_name, variant_srcs):
+        expose_pyi(
+            name = variant_name + "_pyi",
+            deps = [
+                Label("//protos:extensions_py_proto"),
+                Label("//protos:preferences_py_proto"),
+                Label("//protos:songs_py_proto"),
+                Label("//protos:themes_py_proto"),
+                Label("//protos:ui_py_proto"),
+            ],
+            visibility = ["//visibility:private"],
+        )
+
+        py_binary(
+            name = variant_name + "_bin",
+            srcs = variant_srcs,
+            main = main,
+            deps = deps + [
+                Label("//wasm-extension-py:moosync_edk"),
+                Label("//protos:moosync_python_root"),
+                requirement("pytest"),
+                ":" + variant_name + "_pyi",
+            ],
+            data = [
+                ":" + variant_name + "_pyi",
+            ] + data,
+            visibility = ["//visibility:private"],
+            **kwargs
+        )
+
+        _py_wasm_extension(
+            name = variant_name + "_raw_wasm",
+            srcs = variant_srcs,
+            main = main,
+            deps = deps + [Label("//wasm-extension-py:moosync_edk")],
+            data = data,
+            visibility = ["//visibility:private"],
+            **kwargs
+        )
+
+        optimize_wasm(
+            name = variant_name + "_wasm",
+            src = ":" + variant_name + "_raw_wasm",
+            out_name = variant_name + ".wasm",
+            opt = opt,
+            visibility = ["//visibility:private"],
+        )
+        return ":" + variant_name + "_wasm"
+
+    build_extension_packages(
         name = name,
+        compile_wasm_fn = _compile_wasm,
+        srcs = srcs,
+        platforms = platforms,
+        data = data,
+        bundle_files = bundle_files,
         display_name = display_name,
         package_name = package_name,
         version = version,
@@ -263,77 +305,8 @@ def py_extension(
         allowed_paths = allowed_paths,
         binaries = binaries,
         scopes = scopes,
-        data = data,
-        visibility = kwargs.get("visibility"),
-        wasm_target = ":" + name + "_wasm",
-    )
-
-    expose_pyi(
-        name = name + "_pyi",
-        deps = [
-            Label("//protos:extensions_py_proto"),
-            Label("//protos:preferences_py_proto"),
-            Label("//protos:songs_py_proto"),
-            Label("//protos:themes_py_proto"),
-            Label("//protos:ui_py_proto"),
-        ],
-        visibility = ["//visibility:private"],
-    )
-
-    py_binary(
-        name = name + "_bin",
-        srcs = srcs,
-        main = main,
-        deps = deps + [
-            Label("//wasm-extension-py:moosync_edk"),
-            Label("//protos:moosync_python_root"),
-            requirement("pytest"),
-            ":" + name + "_pyi",
-        ],
-        data = [
-            ":" + name + "_pyi",
-        ] + data,
-        visibility = ["//visibility:private"],
-        **kwargs
-    )
-
-    _py_wasm_extension(
-        name = name + "_raw_wasm",
-        srcs = srcs,
-        main = main,
-        deps = deps + [Label("//wasm-extension-py:moosync_edk")],
-        data = data,
-        visibility = ["//visibility:private"],
-        **kwargs
-    )
-
-    optimize_wasm(
-        name = name + "_wasm",
-        src = ":" + name + "_raw_wasm",
-        out_name = name + ".wasm",
-        opt = opt,
-        visibility = ["//visibility:private"],
-    )
-
-    native.filegroup(
-        name = name + "_unpacked",
-        srcs = [":" + name + "_wasm"] + manifest_pb_targets,
-        visibility = kwargs.get("visibility"),
-    )
-
-    package_extension(
-        name = name,
-        extension_target = ":" + name + "_unpacked",
-        package_name = package_name,
         signing_key = signing_key,
         visibility = kwargs.get("visibility"),
-    )
-
-    native.filegroup(
-        name = name,
-        srcs = [
-            ":" + name + "_unpacked",
-            ":" + name + "_msxt",
-        ],
-        **kwargs
+        os = os,
+        arch = arch,
     )

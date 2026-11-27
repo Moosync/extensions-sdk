@@ -356,6 +356,22 @@
   },
   "selectedYankedVersions": {},
   "moduleExtensions": {
+    "//:signing.bzl%signing": {
+      "general": {
+        "bzlTransitiveDigest": "R+dYYXKyAIhBrYDfotZl8n4HOmXOuu6/IEpmCrJds3s=",
+        "usagesDigest": "Ew9+n55pfGUV5hHdEQTXQ2g+GSynB6FYB69yWy4STqs=",
+        "recordedFileInputs": {},
+        "recordedDirentsInputs": {},
+        "envVariables": {},
+        "generatedRepoSpecs": {
+          "signing_config": {
+            "repoRuleId": "@@//:signing.bzl%_signing_config_repo",
+            "attributes": {}
+          }
+        },
+        "recordedRepoMappingEntries": []
+      }
+    },
     "@@aspect_tools_telemetry+//:extension.bzl%telemetry": {
       "general": {
         "bzlTransitiveDigest": "zFgbaCUuPzH6bIE7CBHBVCqjWSJ78/WNXisdzXaKSnU=",

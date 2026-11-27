@@ -3,13 +3,12 @@ Wasm extension rules for Rust.
 """
 
 load("@rules_rust//rust:defs.bzl", "rust_binary")
-load("//:manifest_pb.bzl", "generate_manifest_pb")
-load("//:package_extension.bzl", "package_extension")
+load("//:platform_transition.bzl", "build_extension_packages")
 load("//tools:optimize_wasm.bzl", "optimize_wasm")
 
 def rust_extension(
         name,
-        srcs,
+        srcs = None,
         deps = [],
         data = [],
         bundle_files = [],
@@ -24,26 +23,50 @@ def rust_extension(
         scopes = None,
         opt = True,
         signing_key = None,
+        platforms = None,
+        os = None,
+        arch = None,
         **kwargs):
     """
     Builds a Wasm extension from Rust sources.
-
-        srcs: Source files.
-        deps: Dependencies.
-        data: Data dependencies.
-        edition: Rust edition. Defaults to "2024".
-        display_name: Display name of the extension.
-        package_name: Package name of the extension.
-        version: Version of the extension.
-        icon: Icon of the extension. Can be file path or label.
-        allowed_hosts: List of allowed hosts.
-        allowed_paths: Dict of allowed paths.
-        scopes: List of provider scopes.
-        **kwargs: Additional arguments to pass to rust_binary.
     """
 
-    manifest_pb_targets = generate_manifest_pb(
+    def _compile_wasm(variant_name, variant_srcs):
+        rust_binary(
+            name = variant_name + "_wasm_bin",
+            srcs = variant_srcs,
+            deps = deps + [Label("//wasm-extension-rs:wasm_extension_rs")],
+            data = data,
+            platform = "@rules_rust//rust/platform:wasi",
+            edition = edition,
+            visibility = ["//visibility:private"],
+            **kwargs
+        )
+
+        native.genrule(
+            name = variant_name + "_raw_wasm",
+            srcs = [":" + variant_name + "_wasm_bin"],
+            outs = [variant_name + ".raw.wasm"],
+            cmd = "cp $< $@",
+            visibility = ["//visibility:private"],
+        )
+
+        optimize_wasm(
+            name = variant_name + "_wasm",
+            src = ":" + variant_name + "_raw_wasm",
+            out_name = variant_name + ".wasm",
+            opt = opt,
+            visibility = ["//visibility:private"],
+        )
+        return ":" + variant_name + "_wasm"
+
+    build_extension_packages(
         name = name,
+        compile_wasm_fn = _compile_wasm,
+        srcs = srcs,
+        platforms = platforms,
+        data = data,
+        bundle_files = bundle_files,
         display_name = display_name,
         package_name = package_name,
         version = version,
@@ -52,57 +75,8 @@ def rust_extension(
         allowed_paths = allowed_paths,
         binaries = binaries,
         scopes = scopes,
-        data = data + bundle_files,
-        visibility = kwargs.get("visibility"),
-        wasm_target = ":" + name + "_wasm",
-    )
-
-    rust_binary(
-        name = name + "_wasm_bin",
-        srcs = srcs,
-        deps = deps + [Label("//wasm-extension-rs:wasm_extension_rs")],
-        data = data,
-        platform = "@rules_rust//rust/platform:wasi",
-        edition = edition,
-        visibility = ["//visibility:private"],
-        **kwargs
-    )
-
-    native.genrule(
-        name = name + "_raw_wasm",
-        srcs = [":" + name + "_wasm_bin"],
-        outs = [name + ".raw.wasm"],
-        cmd = "cp $< $@",
-        visibility = ["//visibility:private"],
-    )
-
-    optimize_wasm(
-        name = name + "_wasm",
-        src = ":" + name + "_raw_wasm",
-        out_name = name + ".wasm",
-        opt = opt,
-        visibility = ["//visibility:private"],
-    )
-
-    native.filegroup(
-        name = name + "_unpacked",
-        srcs = [":" + name + "_wasm"] + manifest_pb_targets + bundle_files,
-        visibility = kwargs.get("visibility"),
-    )
-
-    package_extension(
-        name = name,
-        extension_target = ":" + name + "_unpacked",
-        package_name = package_name,
         signing_key = signing_key,
         visibility = kwargs.get("visibility"),
-    )
-
-    native.filegroup(
-        name = name,
-        srcs = [
-            ":" + name + "_unpacked",
-            ":" + name + "_msxt",
-        ],
-        **kwargs
+        os = os,
+        arch = arch,
     )

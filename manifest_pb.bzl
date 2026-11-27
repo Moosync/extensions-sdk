@@ -132,7 +132,7 @@ def _moosync_extension_package_impl(ctx):
 
     icon_val = None
     if ctx.file.icon_file:
-        icon_out = ctx.actions.declare_file(ctx.file.icon_file.basename)
+        icon_out = ctx.actions.declare_file(ctx.label.name + "/" + ctx.file.icon_file.basename)
         ctx.actions.run_shell(
             inputs = [ctx.file.icon_file],
             outputs = [icon_out],
@@ -144,7 +144,7 @@ def _moosync_extension_package_impl(ctx):
     elif ctx.attr.icon_val:
         icon_val = expand(ctx.attr.icon_val)
 
-    out_pb = ctx.actions.declare_file("manifest.pb")
+    out_pb = ctx.actions.declare_file(ctx.label.name + "/manifest.pb")
     out_files.append(out_pb)
 
     args = ctx.actions.args()
@@ -192,6 +192,11 @@ def _moosync_extension_package_impl(ctx):
         for scope in ctx.attr.scopes_val:
             args.add("--scope", expand(scope))
 
+    if ctx.attr.os:
+        args.add("--os", ctx.attr.os)
+    if ctx.attr.arch:
+        args.add("--arch", ctx.attr.arch)
+
     ctx.actions.run(
         inputs = manifest_inputs,
         outputs = [out_pb],
@@ -227,6 +232,8 @@ moosync_extension_package = rule(
         "paths_json": attr.string(default = ""),
         "binaries_json": attr.string(default = ""),
         "scopes_json": attr.string(default = ""),
+        "os": attr.string(default = ""),
+        "arch": attr.string(default = ""),
         "_gen_manifest": attr.label(
             default = Label("//tools:gen_manifest"),
             executable = True,
@@ -263,7 +270,9 @@ def generate_manifest_pb(
         scopes = None,
         data = [],
         visibility = None,
-        wasm_target = None):
+        wasm_target = None,
+        os = None,
+        arch = None):
     """
     Macro to generate manifest.pb if metadata is provided.
     """
@@ -324,6 +333,10 @@ def generate_manifest_pb(
             fail("wasm_target is required to generate manifest.pb")
 
         target_name = name + "_manifest_pb"
+        if os:
+            pkg_args["os"] = os
+        if arch:
+            pkg_args["arch"] = arch
         moosync_extension_package(
             name = target_name,
             extension_entry = wasm_target,

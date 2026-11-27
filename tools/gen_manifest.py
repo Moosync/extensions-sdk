@@ -21,6 +21,8 @@ except ImportError:
 
 
 VALID_HASH_ALGORITHMS = {"sha256", "sha512", "md5"}
+VALID_OS = {"linux", "windows", "macos", "android", "ios", "freebsd", "universal", ""}
+VALID_ARCH = {"x86_64", "aarch64", "x86", "arm", "universal", ""}
 REVERSE_DOMAIN_RE = re.compile(r"^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*){2,}$")
 
 
@@ -88,6 +90,8 @@ def main():
     parser.add_argument("--allowed-path", action="append", default=[], help="Allowed path pair host:guest")
     parser.add_argument("--binary", action="append", default=[], help="Allowed binary hash")
     parser.add_argument("--scope", action="append", default=[], help="Provider scope")
+    parser.add_argument("--os", default="", help="Target OS (e.g. linux, windows, macos, android, universal)")
+    parser.add_argument("--arch", default="", help="Target CPU arch (e.g. x86_64, aarch64, x86, arm, universal)")
 
     args = parser.parse_args()
 
@@ -95,6 +99,10 @@ def main():
         raise ValueError(
             f"Invalid package_name '{args.name}': must be a reverse-domain identifier like 'app.moosync.spotify'"
         )
+    if args.os not in VALID_OS:
+        raise ValueError(f"Invalid --os '{args.os}'. Allowed: {sorted(VALID_OS - {''})}")
+    if args.arch not in VALID_ARCH:
+        raise ValueError(f"Invalid --arch '{args.arch}'. Allowed: {sorted(VALID_ARCH - {''})}")
 
     m = extensions_pb2.ExtensionManifest()
     m.moosync_extension = True
@@ -102,14 +110,19 @@ def main():
     m.display_name = args.display_name
     m.version = args.version
     m.extension_entry = args.entry
+    build = m.builds.add()
+    if args.os:
+        build.os = args.os
+    if args.arch:
+        build.arch = args.arch
     if args.entry_path:
-        m.file_hashes[os.path.basename(args.entry)] = compute_sha256(args.entry_path)
+        build.file_hashes[os.path.basename(args.entry)] = compute_sha256(args.entry_path)
     if args.icon:
         m.icon = args.icon
         if args.icon_path:
-            m.file_hashes[os.path.basename(args.icon)] = compute_sha256(args.icon_path)
+            build.file_hashes[os.path.basename(args.icon)] = compute_sha256(args.icon_path)
     for extra_path in args.extra_file:
-        m.file_hashes[os.path.basename(extra_path)] = compute_sha256(extra_path)
+        build.file_hashes[os.path.basename(extra_path)] = compute_sha256(extra_path)
     if args.author:
         m.author = args.author
     if args.description:

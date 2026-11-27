@@ -8,7 +8,7 @@ def _signing_config_repo_impl(ctx):
         ctx.symlink(ctx.attr.key, "signing_key.asc")
         has_key = True
     else:
-        env_key = ctx.os.environ.get("EXTENSION_SIGNING_KEY", "").strip()
+        env_key = ctx.os.environ.get("MOOSYNC_EXT_SIGNING_KEY", "").strip()
         if env_key:
             if "-----BEGIN PGP" in env_key:
                 ctx.file("signing_key.asc", env_key + "\n")
@@ -38,7 +38,7 @@ _signing_config_repo = repository_rule(
     attrs = {
         "key": attr.label(allow_single_file = True),
     },
-    environ = ["EXTENSION_SIGNING_KEY"],
+    environ = ["MOOSYNC_EXT_SIGNING_KEY"],
 )
 
 def _signing_impl(ctx):

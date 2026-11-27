@@ -5,15 +5,15 @@ Wasm extension rules for TypeScript/JavaScript.
 load("@aspect_rules_rollup//rollup:defs.bzl", "rollup")
 load("@aspect_rules_ts//ts:defs.bzl", "ts_project")
 load("@rules_shell//shell:sh_binary.bzl", "sh_binary")
-load("//:manifest_pb.bzl", "generate_manifest_pb")
-load("//:package_extension.bzl", "package_extension")
+load("//:platform_transition.bzl", "build_extension_packages")
 load("//tools:optimize_wasm.bzl", "optimize_wasm")
 
 def js_wasm_extension(
         name,
-        srcs,
+        srcs = None,
         deps = [],
         data = [],
+        bundle_files = [],
         node_modules = None,
         pnpm_target = Label("@pnpm"),
         tsconfig = Label("//wasm-extension-js:tsconfig.json"),
@@ -28,7 +28,10 @@ def js_wasm_extension(
         binaries = None,
         scopes = None,
         opt = True,
-        signing_key = None):
+        signing_key = None,
+        platforms = None,
+        os = None,
+        arch = None):
     """
     Builds a Wasm extension from TypeScript sources.
     """
@@ -37,8 +40,6 @@ def js_wasm_extension(
         node_modules = Label("//wasm-extension-js:node_modules")
 
     pnpm_runner_script = name + "_run_pnpm.sh"
-
-    # In wasm-extension-js/defs.bzl
     pkg_dir = native.package_name()
 
     native.genrule(
@@ -67,7 +68,6 @@ EOF
         visibility = visibility,
     )
 
-    # Optional alias so callers can simply run `:pnpm`
     if not native.existing_rule("pnpm"):
         native.alias(
             name = "pnpm",
@@ -75,11 +75,105 @@ EOF
             visibility = visibility,
         )
 
-    # =========================================================================
-    # Extension Manifest & Config Generation
-    # =========================================================================
-    manifest_pb_targets = generate_manifest_pb(
+    def _compile_wasm(variant_name, variant_srcs):
+        ts_lib_name = variant_name + "_ts"
+        bundle_name = variant_name + "_bundle"
+        out_dir = variant_name + "_lib"
+
+        tsconfig_local = variant_name + "_tsconfig.json"
+        native.genrule(
+            name = variant_name + "_copy_tsconfig",
+            srcs = [tsconfig],
+            outs = [tsconfig_local],
+            cmd = 'sed \'s#"outDir": "./lib"#"outDir": "./{out_dir}"#g\' $< > $@'.format(out_dir = out_dir),
+            visibility = ["//visibility:private"],
+        )
+
+        rollup_config_local = variant_name + "_rollup.config.mjs"
+        native.genrule(
+            name = variant_name + "_copy_rollup_config",
+            srcs = [rollup_config],
+            outs = [rollup_config_local],
+            cmd = "cp $< $@",
+            visibility = ["//visibility:private"],
+        )
+
+        ts_project(
+            name = ts_lib_name,
+            srcs = variant_srcs,
+            declaration = True,
+            declaration_map = True,
+            out_dir = out_dir,
+            tsconfig = ":" + tsconfig_local,
+            deps = deps + [
+                node_modules,
+                Label("//wasm-extension-js:node_modules/@extism/js-pdk"),
+                Label("//wasm-extension-js:wasm_extension_js_lib"),
+            ],
+            data = data,
+            visibility = ["//visibility:private"],
+        )
+
+        rollup(
+            name = bundle_name,
+            entry_point = out_dir + "/src/index.js",
+            format = "cjs",
+            node_modules = Label("//wasm-extension-js:node_modules"),
+            sourcemap = "false",
+            config_file = ":" + rollup_config_local,
+            deps = [
+                ":" + ts_lib_name,
+                node_modules,
+                Label("//wasm-extension-js:node_modules/@rollup/plugin-alias"),
+                Label("//wasm-extension-js:node_modules/@rollup/plugin-commonjs"),
+                Label("//wasm-extension-js:node_modules/@rollup/plugin-json"),
+                Label("//wasm-extension-js:node_modules/@rollup/plugin-node-resolve"),
+                Label("//wasm-extension-js:wasm_extension_js_lib"),
+                Label("//wasm-extension-js:node_modules/@extism/js-pdk"),
+            ] + deps,
+            visibility = ["//visibility:private"],
+        )
+
+        native.genrule(
+            name = variant_name + "_raw_wasm",
+            srcs = [
+                bundle_name + ".js",
+                Label("//wasm-extension-js:src/plugin.d.ts"),
+                Label("@binaryen_tool//:bin_files"),
+            ],
+            outs = [variant_name + ".raw.wasm"],
+            cmd = """
+            BINS="$(locations {})"
+            FIRST_BIN=$${{BINS%% *}}
+            BIN_DIR=$$(dirname $$FIRST_BIN)
+            export PATH=$$PATH:$$BIN_DIR
+            $(location {}) $(location {bundle}.js) -i $(location {}) -o $@
+        """.format(
+                Label("@binaryen_tool//:bin_files"),
+                Label("//wasm-extension-js:extism_js_cli"),
+                Label("//wasm-extension-js:src/plugin.d.ts"),
+                bundle = bundle_name,
+            ),
+            tools = [Label("//wasm-extension-js:extism_js_cli")],
+            visibility = ["//visibility:private"],
+        )
+
+        optimize_wasm(
+            name = variant_name + "_wasm",
+            src = ":" + variant_name + "_raw_wasm",
+            out_name = variant_name + ".wasm",
+            opt = opt,
+            visibility = ["//visibility:private"],
+        )
+        return ":" + variant_name + "_wasm"
+
+    build_extension_packages(
         name = name,
+        compile_wasm_fn = _compile_wasm,
+        srcs = srcs,
+        platforms = platforms,
+        data = data,
+        bundle_files = bundle_files,
         display_name = display_name,
         package_name = package_name,
         version = version,
@@ -88,122 +182,8 @@ EOF
         allowed_paths = allowed_paths,
         binaries = binaries,
         scopes = scopes,
-        data = data,
-        visibility = visibility,
-        wasm_target = ":" + name + "_wasm",
-    )
-
-    ts_lib_name = name + "_ts"
-    bundle_name = name + "_bundle"
-    out_dir = name + "_lib"
-
-    tsconfig_local = name + "_tsconfig.json"
-    native.genrule(
-        name = name + "_copy_tsconfig",
-        srcs = [tsconfig],
-        outs = [tsconfig_local],
-        cmd = 'sed \'s#"outDir": "./lib"#"outDir": "./{out_dir}"#g\' $< > $@'.format(out_dir = out_dir),
-        visibility = ["//visibility:private"],
-    )
-
-    rollup_config_local = name + "_rollup.config.mjs"
-    native.genrule(
-        name = name + "_copy_rollup_config",
-        srcs = [rollup_config],
-        outs = [rollup_config_local],
-        cmd = "cp $< $@",
-        visibility = ["//visibility:private"],
-    )
-
-    # Compilation
-    ts_project(
-        name = ts_lib_name,
-        srcs = srcs,
-        declaration = True,
-        declaration_map = True,
-        out_dir = out_dir,
-        tsconfig = ":" + tsconfig_local,
-        deps = deps + [
-            node_modules,
-            Label("//wasm-extension-js:node_modules/@extism/js-pdk"),
-            Label("//wasm-extension-js:wasm_extension_js_lib"),
-        ],
-        data = data,
-        visibility = ["//visibility:private"],
-    )
-
-    rollup(
-        name = bundle_name,
-        entry_point = out_dir + "/src/index.js",
-        format = "cjs",
-        node_modules = Label("//wasm-extension-js:node_modules"),
-        sourcemap = "false",
-        config_file = ":" + rollup_config_local,
-        deps = [
-            ":" + ts_lib_name,
-            node_modules,
-            Label("//wasm-extension-js:node_modules/@rollup/plugin-alias"),
-            Label("//wasm-extension-js:node_modules/@rollup/plugin-commonjs"),
-            Label("//wasm-extension-js:node_modules/@rollup/plugin-json"),
-            Label("//wasm-extension-js:node_modules/@rollup/plugin-node-resolve"),
-            Label("//wasm-extension-js:wasm_extension_js_lib"),
-            Label("//wasm-extension-js:node_modules/@extism/js-pdk"),
-        ] + deps,
-        visibility = ["//visibility:private"],
-    )
-
-    # Wasm generation
-    native.genrule(
-        name = name + "_raw_wasm",
-        srcs = [
-            bundle_name + ".js",
-            Label("//wasm-extension-js:src/plugin.d.ts"),
-            Label("@binaryen_tool//:bin_files"),
-        ],
-        outs = [name + ".raw.wasm"],
-        cmd = """
-            BINS="$(locations {})"
-            FIRST_BIN=$${{BINS%% *}}
-            BIN_DIR=$$(dirname $$FIRST_BIN)
-            export PATH=$$PATH:$$BIN_DIR
-            $(location {}) $(location {bundle}.js) -i $(location {}) -o $@
-        """.format(
-            Label("@binaryen_tool//:bin_files"),
-            Label("//wasm-extension-js:extism_js_cli"),
-            Label("//wasm-extension-js:src/plugin.d.ts"),
-            bundle = bundle_name,
-        ),
-        tools = [Label("//wasm-extension-js:extism_js_cli")],
-        visibility = ["//visibility:private"],
-    )
-
-    optimize_wasm(
-        name = name + "_wasm",
-        src = ":" + name + "_raw_wasm",
-        out_name = name + ".wasm",
-        opt = opt,
-        visibility = ["//visibility:private"],
-    )
-
-    native.filegroup(
-        name = name + "_unpacked",
-        srcs = [":" + name + "_wasm"] + manifest_pb_targets,
-        visibility = visibility,
-    )
-
-    package_extension(
-        name = name,
-        extension_target = ":" + name + "_unpacked",
-        package_name = package_name,
         signing_key = signing_key,
         visibility = visibility,
-    )
-
-    native.filegroup(
-        name = name,
-        srcs = [
-            ":" + name + "_unpacked",
-            ":" + name + "_msxt",
-        ],
-        visibility = visibility,
+        os = os,
+        arch = arch,
     )

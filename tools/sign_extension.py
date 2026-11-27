@@ -30,7 +30,7 @@ def sign_manifest(manifest_path: str, key_path: str, out_asc_path: str) -> None:
             "--pinentry-mode",
             "loopback",
         ]
-        passphrase = os.environ.get("MOOSYNC_GPG_PASSPHRASE")
+        passphrase = os.environ.get("MOOSYNC_EXT_SIGNING_KEY_PASSPHRASE")
         if passphrase is not None:
             sign_cmd.extend(["--passphrase", passphrase])
         else:
@@ -60,7 +60,7 @@ def resolve_signing_key_path(signing_key_arg: str, workdir: str) -> str:
     if signing_key_arg and os.path.isfile(signing_key_arg) and os.path.getsize(signing_key_arg) > 0:
         return signing_key_arg
 
-    env_key = os.environ.get("EXTENSION_SIGNING_KEY", "").strip()
+    env_key = os.environ.get("MOOSYNC_EXT_SIGNING_KEY", "").strip()
     if not env_key:
         return ""
     if os.path.isfile(env_key) and os.path.getsize(env_key) > 0:

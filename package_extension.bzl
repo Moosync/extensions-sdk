@@ -44,12 +44,25 @@ _package_extension_rule = rule(
     },
 )
 
+def msxt_filename(package_name, os = None, arch = None):
+    os_val = os if os and os != "universal" else None
+    arch_val = arch if arch and arch != "universal" else None
+    if os_val and arch_val:
+        return "{}-{}-{}.msxt".format(package_name, os_val, arch_val)
+    if os_val:
+        return "{}-{}-universal.msxt".format(package_name, os_val)
+    if arch_val:
+        return "{}-universal-{}.msxt".format(package_name, arch_val)
+    return "{}-universal.msxt".format(package_name)
+
 def package_extension(
         name,
         extension_target,
         package_name,
         signing_key = None,
-        visibility = None):
+        visibility = None,
+        os = None,
+        arch = None):
     if not package_name:
         fail("package_name is required for package_extension")
 
@@ -58,7 +71,7 @@ def package_extension(
     _package_extension_rule(
         name = name + "_msxt",
         srcs = [extension_target],
-        out = package_name + ".msxt",
+        out = msxt_filename(package_name, os = os, arch = arch),
         signing_key = key_label,
         visibility = visibility,
     )
