@@ -59,6 +59,7 @@ genrule(
         "//protos:extension_service.proto",
         "@com_google_protobuf//:descriptor_proto_srcs",
         "@com_google_protobuf//:well_known_type_protos",
+        ":node_modules/@bufbuild/protoc-gen-es",
         ":node_modules/@bufbuild/protoc-gen-es/dir",
     ],
     outs = [
