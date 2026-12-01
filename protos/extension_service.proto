@@ -315,6 +315,12 @@ service PlayerProviderService {
 
   // Commands the custom player engine to load a track for playback.
   rpc PlayerLoadTrack(PlayerLoadTrackRequest) returns (PlayerLoadTrackResponse);
+
+  // Pushes playback audio configuration (gapless, crossfade, normalization) to the player.
+  rpc PlayerSetAudioConfig(PlayerSetAudioConfigRequest) returns (PlayerSetAudioConfigResponse);
+
+  // Pre-queues the next track on the custom player engine for gapless playback.
+  rpc PlayerQueueNextTrack(PlayerQueueNextTrackRequest) returns (PlayerQueueNextTrackResponse);
 }
 
 service WebSocketEventsService {

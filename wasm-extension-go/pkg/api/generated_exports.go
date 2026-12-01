@@ -585,6 +585,38 @@ func handle_extension_command() int32 {
 			pdk.SetError(errors.New("Not implemented"))
 			return 1
 		}
+	case *extensions.ExtensionCommand_PlayerSetAudioConfig:
+		if h, ok := extension.(interface {
+			PlayerSetAudioConfig(req *extensions.PlayerSetAudioConfigRequest) (*extensions.PlayerSetAudioConfigResponse, error)
+		}); ok {
+			res, err := h.PlayerSetAudioConfig(e.PlayerSetAudioConfig)
+			if err != nil {
+				pdk.SetError(err)
+				return 1
+			}
+			resp.Response = &extensions.ExtensionCommandResponse_PlayerSetAudioConfig{
+				PlayerSetAudioConfig: res,
+			}
+		} else {
+			pdk.SetError(errors.New("Not implemented"))
+			return 1
+		}
+	case *extensions.ExtensionCommand_PlayerQueueNextTrack:
+		if h, ok := extension.(interface {
+			PlayerQueueNextTrack(req *extensions.PlayerQueueNextTrackRequest) (*extensions.PlayerQueueNextTrackResponse, error)
+		}); ok {
+			res, err := h.PlayerQueueNextTrack(e.PlayerQueueNextTrack)
+			if err != nil {
+				pdk.SetError(err)
+				return 1
+			}
+			resp.Response = &extensions.ExtensionCommandResponse_PlayerQueueNextTrack{
+				PlayerQueueNextTrack: res,
+			}
+		} else {
+			pdk.SetError(errors.New("Not implemented"))
+			return 1
+		}
 	case *extensions.ExtensionCommand_WsEvent:
 		getWebSocketManager().handleEvent(e.WsEvent)
 		resp.Response = &extensions.ExtensionCommandResponse_WsEvent{

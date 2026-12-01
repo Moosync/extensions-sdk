@@ -174,6 +174,14 @@ pub trait PlayerProvider {
     fn player_load_track(&self, req: PlayerLoadTrackRequest) -> MoosyncResult<PlayerLoadTrackResponse> {
         Err("Not implemented".into())
     }
+    /// Pushes playback audio configuration (gapless, crossfade, normalization) to the player.
+    fn player_set_audio_config(&self, req: PlayerSetAudioConfigRequest) -> MoosyncResult<PlayerSetAudioConfigResponse> {
+        Err("Not implemented".into())
+    }
+    /// Pre-queues the next track on the custom player engine for gapless playback.
+    fn player_queue_next_track(&self, req: PlayerQueueNextTrackRequest) -> MoosyncResult<PlayerQueueNextTrackResponse> {
+        Err("Not implemented".into())
+    }
 }
 
 pub trait Extension:

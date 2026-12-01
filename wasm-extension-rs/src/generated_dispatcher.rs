@@ -154,6 +154,14 @@ pub fn handle_command(
                     let res = ext.player_load_track(req).map_err(|e| extism_pdk::Error::msg(format!("Error: {:?}", e)))?;
                     Response::PlayerLoadTrack(res)
                 }
+                Event::PlayerSetAudioConfig(req) => {
+                    let res = ext.player_set_audio_config(req).map_err(|e| extism_pdk::Error::msg(format!("Error: {:?}", e)))?;
+                    Response::PlayerSetAudioConfig(res)
+                }
+                Event::PlayerQueueNextTrack(req) => {
+                    let res = ext.player_queue_next_track(req).map_err(|e| extism_pdk::Error::msg(format!("Error: {:?}", e)))?;
+                    Response::PlayerQueueNextTrack(res)
+                }
                 Event::WsEvent(req) => {
                     crate::websocket::WebSocketManager::handle_event(req);
                     Response::WsEvent(WsEventResponse {})

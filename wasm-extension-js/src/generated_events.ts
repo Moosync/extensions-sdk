@@ -74,6 +74,10 @@ import {
   PlayerSetVolumeResponse,
   PlayerLoadTrackRequest,
   PlayerLoadTrackResponse,
+  PlayerSetAudioConfigRequest,
+  PlayerSetAudioConfigResponse,
+  PlayerQueueNextTrackRequest,
+  PlayerQueueNextTrackResponse,
 } from "./protos/extensions_pb.js";
 import { WebSocketManager } from "./websocket.js";
 import { ChildProcess } from "./process.js";
@@ -451,6 +455,14 @@ export interface PlayerProvider {
    * Commands the custom player engine to load a track for playback.
    */
   playerLoadTrack?(req: PlayerLoadTrackRequest): Promise<PlayerLoadTrackResponse> | PlayerLoadTrackResponse;
+  /**
+   * Pushes playback audio configuration (gapless, crossfade, normalization) to the player.
+   */
+  playerSetAudioConfig?(req: PlayerSetAudioConfigRequest): Promise<PlayerSetAudioConfigResponse> | PlayerSetAudioConfigResponse;
+  /**
+   * Pre-queues the next track on the custom player engine for gapless playback.
+   */
+  playerQueueNextTrack?(req: PlayerQueueNextTrackRequest): Promise<PlayerQueueNextTrackResponse> | PlayerQueueNextTrackResponse;
 }
 
 export interface PlayerProviderEvents {
@@ -502,6 +514,20 @@ export interface PlayerProviderEvents {
   "playerLoadTrack": {
     req: PlayerLoadTrackRequest;
     resp: PlayerLoadTrackResponse;
+  };
+  /**
+   * Pushes playback audio configuration (gapless, crossfade, normalization) to the player.
+   */
+  "playerSetAudioConfig": {
+    req: PlayerSetAudioConfigRequest;
+    resp: PlayerSetAudioConfigResponse;
+  };
+  /**
+   * Pre-queues the next track on the custom player engine for gapless playback.
+   */
+  "playerQueueNextTrack": {
+    req: PlayerQueueNextTrackRequest;
+    resp: PlayerQueueNextTrackResponse;
   };
 }
 

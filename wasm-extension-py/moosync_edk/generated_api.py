@@ -123,6 +123,12 @@ class PlayerProvider(ABC):
     def player_load_track(self, req: extensions_pb2.PlayerLoadTrackRequest) -> extensions_pb2.PlayerLoadTrackResponse:
         """Commands the custom player engine to load a track for playback."""
         raise NotImplementedError("player_load_track not implemented")
+    def player_set_audio_config(self, req: extensions_pb2.PlayerSetAudioConfigRequest) -> extensions_pb2.PlayerSetAudioConfigResponse:
+        """Pushes playback audio configuration (gapless, crossfade, normalization) to the player."""
+        raise NotImplementedError("player_set_audio_config not implemented")
+    def player_queue_next_track(self, req: extensions_pb2.PlayerQueueNextTrackRequest) -> extensions_pb2.PlayerQueueNextTrackResponse:
+        """Pre-queues the next track on the custom player engine for gapless playback."""
+        raise NotImplementedError("player_queue_next_track not implemented")
 
 def system_time(req: extensions_pb2.SystemTimeRequest | None = None) -> extensions_pb2.SystemTimeResponse:
     """Returns current host system time in seconds since Unix epoch."""

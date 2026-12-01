@@ -6,6 +6,7 @@ import sys
 import tempfile
 import threading
 import uuid
+import zipfile
 import warnings
 from collections.abc import Callable
 from typing import TypeVar
@@ -92,6 +93,14 @@ class Moounit(GeneratedMoounitGuestClient):
         if os.path.isfile(path):
             if path.endswith(".pb"):
                 manifest_path = path
+            elif path.endswith(".msxt"):
+                extract_dir = tempfile.TemporaryDirectory()
+                self._temp_dirs.append(extract_dir)
+                with zipfile.ZipFile(path, "r") as zf:
+                    zf.extractall(extract_dir.name)
+                cand = os.path.join(extract_dir.name, "manifest.pb")
+                if os.path.exists(cand):
+                    manifest_path = cand
             else:
                 cand = os.path.join(os.path.dirname(path), "manifest.pb")
                 if os.path.exists(cand):
@@ -106,9 +115,14 @@ class Moounit(GeneratedMoounitGuestClient):
                 manifest = ExtensionManifest.FromString(f.read())
             parent = os.path.dirname(manifest_path)
             if not os.path.isabs(manifest.extension_entry):
-                manifest.extension_entry = os.path.join(
-                    parent, manifest.extension_entry
-                )
+                entry_cand = os.path.join(parent, manifest.extension_entry)
+                if not os.path.exists(entry_cand):
+                    parent_cand = os.path.join(
+                        os.path.dirname(parent), manifest.extension_entry
+                    )
+                    if os.path.exists(parent_cand):
+                        entry_cand = parent_cand
+                manifest.extension_entry = entry_cand
             return manifest
 
         raise FileNotFoundError(f"manifest.pb not found for path: {path}")
@@ -411,7 +425,9 @@ class Moounit(GeneratedMoounitGuestClient):
             for s in self.manifest.scopes
         ):
             Moounit._has_player_provider_extension = True
-        self.package_name = package_name or manifest.name or manifest.display_name or ""
+        self.package_name = (
+            package_name or manifest.package_name or manifest.display_name or ""
+        )
         allowed_paths = {p.source: p.target for p in manifest.permissions.paths}
         allowed_hosts = [h.host for h in manifest.permissions.hosts]
         self.socket_manager = RealSocketManager(allowed_paths)

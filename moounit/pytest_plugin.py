@@ -1,4 +1,5 @@
 import os
+import platform
 
 import pytest
 from extism.extism import set_log_custom
@@ -124,6 +125,35 @@ def logs(s: str):
 log_buffer = set_log_custom(logs, "debug")
 
 
+def _select_extension_path(raw_path: str) -> str:
+    candidates = [p for p in raw_path.split() if p]
+    if not candidates:
+        return ""
+    sys_os = platform.system().lower()
+    host_tag = "macos" if sys_os == "darwin" else sys_os
+
+    manifests = [
+        p for p in candidates if p.endswith("manifest.pb") and os.path.exists(p)
+    ]
+    if manifests:
+        for m in manifests:
+            if host_tag in m or "universal" in m:
+                return m
+        return manifests[0]
+
+    msxts = [p for p in candidates if p.endswith(".msxt") and os.path.exists(p)]
+    if msxts:
+        for m in msxts:
+            if host_tag in m or "universal" in m:
+                return m
+        return msxts[0]
+
+    for p in candidates:
+        if os.path.exists(p):
+            return p
+    return candidates[0]
+
+
 @pytest.fixture
 def moounit(
     request, moounit_session, moounit_recorder
@@ -131,16 +161,15 @@ def moounit(
     """
     Pytest fixture to provide a Moounit instance configured via CLI.
     """
-    path: str = request.config.getoption("--extension-path")
-    if path:
-        path = path.split(" ")[0]
+    raw_path: str = request.config.getoption("--extension-path") or ""
+    path = _select_extension_path(raw_path)
     if not path:
         pytest.fail("--extension-path CLI option is required")
 
     if not os.path.exists(path):
         pytest.fail(f"Extension not found at {path}")
 
-    if os.path.isfile(path):
+    if os.path.isfile(path) and not path.endswith((".pb", ".msxt")):
         path = os.path.dirname(path)
 
     instance = Moounit(path, recorder=moounit_recorder)

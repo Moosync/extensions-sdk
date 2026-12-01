@@ -284,6 +284,22 @@ def handle_extension_command() -> int:
                 getattr(response, "player_load_track").CopyFrom(res)
                 extism.output_bytes(response.SerializeToString())
         return 0
+    if which == "player_set_audio_config":
+        handler = getattr(inst, "player_set_audio_config", None)
+        if handler is not None:
+            res = handler(getattr(cmd, "player_set_audio_config"))
+            if res is not None:
+                getattr(response, "player_set_audio_config").CopyFrom(res)
+                extism.output_bytes(response.SerializeToString())
+        return 0
+    if which == "player_queue_next_track":
+        handler = getattr(inst, "player_queue_next_track", None)
+        if handler is not None:
+            res = handler(getattr(cmd, "player_queue_next_track"))
+            if res is not None:
+                getattr(response, "player_queue_next_track").CopyFrom(res)
+                extism.output_bytes(response.SerializeToString())
+        return 0
 
     extism.output_bytes(response.SerializeToString())
     return 0

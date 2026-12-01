@@ -358,7 +358,7 @@
   "moduleExtensions": {
     "//:signing.bzl%signing": {
       "general": {
-        "bzlTransitiveDigest": "R+dYYXKyAIhBrYDfotZl8n4HOmXOuu6/IEpmCrJds3s=",
+        "bzlTransitiveDigest": "4uvW4r/spBvLXFXExDzL7EsmWikK0MGRqEloJdS1KNk=",
         "usagesDigest": "Ew9+n55pfGUV5hHdEQTXQ2g+GSynB6FYB69yWy4STqs=",
         "recordedFileInputs": {},
         "recordedDirentsInputs": {},

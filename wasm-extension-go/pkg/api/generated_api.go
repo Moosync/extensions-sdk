@@ -92,6 +92,10 @@ type PlayerProvider interface {
 	PlayerSetVolume(req *extensions.PlayerSetVolumeRequest) (*extensions.PlayerSetVolumeResponse, error)
  // PlayerLoadTrack Commands the custom player engine to load a track for playback.
 	PlayerLoadTrack(req *extensions.PlayerLoadTrackRequest) (*extensions.PlayerLoadTrackResponse, error)
+ // PlayerSetAudioConfig Pushes playback audio configuration (gapless, crossfade, normalization) to the player.
+	PlayerSetAudioConfig(req *extensions.PlayerSetAudioConfigRequest) (*extensions.PlayerSetAudioConfigResponse, error)
+ // PlayerQueueNextTrack Pre-queues the next track on the custom player engine for gapless playback.
+	PlayerQueueNextTrack(req *extensions.PlayerQueueNextTrackRequest) (*extensions.PlayerQueueNextTrackResponse, error)
 }
 
 // SystemTime Returns current host system time in seconds since Unix epoch.

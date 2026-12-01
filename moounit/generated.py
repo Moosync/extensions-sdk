@@ -13,6 +13,8 @@ PLAYER_COMMANDS: tuple[str, ...] = (
     "player_seek",
     "player_set_volume",
     "player_load_track",
+    "player_set_audio_config",
+    "player_queue_next_track",
 )
 
 
@@ -1210,6 +1212,28 @@ class GeneratedMoounitGuestClient(GeneratedMoounitExpectationClient):
         )
         res = self.send_command(cmd)
         return getattr(res, "player_load_track")
+
+    def player_set_audio_config(
+        self, req: extensions_pb2.PlayerSetAudioConfigRequest | None = None
+    ) -> extensions_pb2.PlayerSetAudioConfigResponse:
+        """Invokes extension method player_set_audio_config: Pushes playback audio configuration (gapless, crossfade, normalization) to the player."""
+        req = req or extensions_pb2.PlayerSetAudioConfigRequest()
+        cmd = extensions_pb2.ExtensionCommand(
+            package_name=self.package_name, player_set_audio_config=req
+        )
+        res = self.send_command(cmd)
+        return getattr(res, "player_set_audio_config")
+
+    def player_queue_next_track(
+        self, req: extensions_pb2.PlayerQueueNextTrackRequest | None = None
+    ) -> extensions_pb2.PlayerQueueNextTrackResponse:
+        """Invokes extension method player_queue_next_track: Pre-queues the next track on the custom player engine for gapless playback."""
+        req = req or extensions_pb2.PlayerQueueNextTrackRequest()
+        cmd = extensions_pb2.ExtensionCommand(
+            package_name=self.package_name, player_queue_next_track=req
+        )
+        res = self.send_command(cmd)
+        return getattr(res, "player_queue_next_track")
 
     def ws_event(
         self, req: extensions_pb2.WsEventRequest | None = None
