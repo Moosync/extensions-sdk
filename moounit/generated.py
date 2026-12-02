@@ -145,6 +145,18 @@ MAIN_COMMAND_DEFAULT_RESPONSES: dict[str, Callable[[], extensions_pb2.MainComman
     "ws_close": lambda: extensions_pb2.MainCommandResponse(
         ws_close=extensions_pb2.WsCloseResponse()
     ),
+    "get_analytics": lambda: extensions_pb2.MainCommandResponse(
+        get_analytics=extensions_pb2.GetAnalyticsResponse()
+    ),
+    "get_top_artists": lambda: extensions_pb2.MainCommandResponse(
+        get_top_artists=extensions_pb2.GetTopArtistsResponse()
+    ),
+    "get_top_genres": lambda: extensions_pb2.MainCommandResponse(
+        get_top_genres=extensions_pb2.GetTopGenresResponse()
+    ),
+    "get_listening_history": lambda: extensions_pb2.MainCommandResponse(
+        get_listening_history=extensions_pb2.GetListeningHistoryResponse()
+    ),
 }
 
 
@@ -820,6 +832,70 @@ class GeneratedMoounitExpectationClient:
             (lambda r=res_val: extensions_pb2.MainCommandResponse(ws_close=r()))
             if callable(res_val)
             else extensions_pb2.MainCommandResponse(ws_close=res_val)
+        )
+        self.expect_command(cmd, res, times=times)
+
+    def expect_get_analytics(
+        self,
+        req: extensions_pb2.GetAnalyticsRequest,
+        response: extensions_pb2.GetAnalyticsResponse | Callable[[], extensions_pb2.GetAnalyticsResponse] | None = None,
+        times: int = 1,
+    ) -> None:
+        """Expects host call to get_analytics: Retrieves paginated song listening analytics (requires Analytics scope)."""
+        cmd = extensions_pb2.MainCommand(get_analytics=req)
+        res_val = response if response is not None else extensions_pb2.GetAnalyticsResponse()
+        res = (
+            (lambda r=res_val: extensions_pb2.MainCommandResponse(get_analytics=r()))
+            if callable(res_val)
+            else extensions_pb2.MainCommandResponse(get_analytics=res_val)
+        )
+        self.expect_command(cmd, res, times=times)
+
+    def expect_get_top_artists(
+        self,
+        req: extensions_pb2.GetTopArtistsRequest,
+        response: extensions_pb2.GetTopArtistsResponse | Callable[[], extensions_pb2.GetTopArtistsResponse] | None = None,
+        times: int = 1,
+    ) -> None:
+        """Expects host call to get_top_artists: Retrieves paginated top artists listening analytics (requires Analytics scope)."""
+        cmd = extensions_pb2.MainCommand(get_top_artists=req)
+        res_val = response if response is not None else extensions_pb2.GetTopArtistsResponse()
+        res = (
+            (lambda r=res_val: extensions_pb2.MainCommandResponse(get_top_artists=r()))
+            if callable(res_val)
+            else extensions_pb2.MainCommandResponse(get_top_artists=res_val)
+        )
+        self.expect_command(cmd, res, times=times)
+
+    def expect_get_top_genres(
+        self,
+        req: extensions_pb2.GetTopGenresRequest,
+        response: extensions_pb2.GetTopGenresResponse | Callable[[], extensions_pb2.GetTopGenresResponse] | None = None,
+        times: int = 1,
+    ) -> None:
+        """Expects host call to get_top_genres: Retrieves paginated top genres listening analytics (requires Analytics scope)."""
+        cmd = extensions_pb2.MainCommand(get_top_genres=req)
+        res_val = response if response is not None else extensions_pb2.GetTopGenresResponse()
+        res = (
+            (lambda r=res_val: extensions_pb2.MainCommandResponse(get_top_genres=r()))
+            if callable(res_val)
+            else extensions_pb2.MainCommandResponse(get_top_genres=res_val)
+        )
+        self.expect_command(cmd, res, times=times)
+
+    def expect_get_listening_history(
+        self,
+        req: extensions_pb2.GetListeningHistoryRequest,
+        response: extensions_pb2.GetListeningHistoryResponse | Callable[[], extensions_pb2.GetListeningHistoryResponse] | None = None,
+        times: int = 1,
+    ) -> None:
+        """Expects host call to get_listening_history: Retrieves paginated listening history entries (requires Analytics scope)."""
+        cmd = extensions_pb2.MainCommand(get_listening_history=req)
+        res_val = response if response is not None else extensions_pb2.GetListeningHistoryResponse()
+        res = (
+            (lambda r=res_val: extensions_pb2.MainCommandResponse(get_listening_history=r()))
+            if callable(res_val)
+            else extensions_pb2.MainCommandResponse(get_listening_history=res_val)
         )
         self.expect_command(cmd, res, times=times)
 

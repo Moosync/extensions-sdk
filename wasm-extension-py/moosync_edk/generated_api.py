@@ -676,6 +676,58 @@ def ws_close(req: extensions_pb2.WsCloseRequest | None = None) -> extensions_pb2
     if which == "ws_close":
         return getattr(res, "ws_close")
     raise RuntimeError(f"Unexpected response variant: {which}")
+def get_analytics(req: extensions_pb2.GetAnalyticsRequest | None = None) -> extensions_pb2.GetAnalyticsResponse:
+    """Retrieves paginated song listening analytics (requires Analytics scope)."""
+    if req is None:
+        req = extensions_pb2.GetAnalyticsRequest()
+    cmd = extensions_pb2.MainCommand()
+    getattr(cmd, "get_analytics").CopyFrom(req)
+    res = send_main_command(cmd)
+    which = res.WhichOneof("response")
+    if which == "error":
+        raise RuntimeError(f"Host error: {res.error.message}")
+    if which == "get_analytics":
+        return getattr(res, "get_analytics")
+    raise RuntimeError(f"Unexpected response variant: {which}")
+def get_top_artists(req: extensions_pb2.GetTopArtistsRequest | None = None) -> extensions_pb2.GetTopArtistsResponse:
+    """Retrieves paginated top artists listening analytics (requires Analytics scope)."""
+    if req is None:
+        req = extensions_pb2.GetTopArtistsRequest()
+    cmd = extensions_pb2.MainCommand()
+    getattr(cmd, "get_top_artists").CopyFrom(req)
+    res = send_main_command(cmd)
+    which = res.WhichOneof("response")
+    if which == "error":
+        raise RuntimeError(f"Host error: {res.error.message}")
+    if which == "get_top_artists":
+        return getattr(res, "get_top_artists")
+    raise RuntimeError(f"Unexpected response variant: {which}")
+def get_top_genres(req: extensions_pb2.GetTopGenresRequest | None = None) -> extensions_pb2.GetTopGenresResponse:
+    """Retrieves paginated top genres listening analytics (requires Analytics scope)."""
+    if req is None:
+        req = extensions_pb2.GetTopGenresRequest()
+    cmd = extensions_pb2.MainCommand()
+    getattr(cmd, "get_top_genres").CopyFrom(req)
+    res = send_main_command(cmd)
+    which = res.WhichOneof("response")
+    if which == "error":
+        raise RuntimeError(f"Host error: {res.error.message}")
+    if which == "get_top_genres":
+        return getattr(res, "get_top_genres")
+    raise RuntimeError(f"Unexpected response variant: {which}")
+def get_listening_history(req: extensions_pb2.GetListeningHistoryRequest | None = None) -> extensions_pb2.GetListeningHistoryResponse:
+    """Retrieves paginated listening history entries (requires Analytics scope)."""
+    if req is None:
+        req = extensions_pb2.GetListeningHistoryRequest()
+    cmd = extensions_pb2.MainCommand()
+    getattr(cmd, "get_listening_history").CopyFrom(req)
+    res = send_main_command(cmd)
+    which = res.WhichOneof("response")
+    if which == "error":
+        raise RuntimeError(f"Host error: {res.error.message}")
+    if which == "get_listening_history":
+        return getattr(res, "get_listening_history")
+    raise RuntimeError(f"Unexpected response variant: {which}")
 
 
 class ExtensionApi:
@@ -806,6 +858,18 @@ class ExtensionApi:
     def ws_close(self, req: extensions_pb2.WsCloseRequest | None = None) -> extensions_pb2.WsCloseResponse:
         """Closes an active WebSocket connection with an optional code and reason."""
         return ws_close(req)
+    def get_analytics(self, req: extensions_pb2.GetAnalyticsRequest | None = None) -> extensions_pb2.GetAnalyticsResponse:
+        """Retrieves paginated song listening analytics (requires Analytics scope)."""
+        return get_analytics(req)
+    def get_top_artists(self, req: extensions_pb2.GetTopArtistsRequest | None = None) -> extensions_pb2.GetTopArtistsResponse:
+        """Retrieves paginated top artists listening analytics (requires Analytics scope)."""
+        return get_top_artists(req)
+    def get_top_genres(self, req: extensions_pb2.GetTopGenresRequest | None = None) -> extensions_pb2.GetTopGenresResponse:
+        """Retrieves paginated top genres listening analytics (requires Analytics scope)."""
+        return get_top_genres(req)
+    def get_listening_history(self, req: extensions_pb2.GetListeningHistoryRequest | None = None) -> extensions_pb2.GetListeningHistoryResponse:
+        """Retrieves paginated listening history entries (requires Analytics scope)."""
+        return get_listening_history(req)
 
 
 class Extension(Provider, Accounts, ContextMenu, PlayerEvents, DatabaseEvents, PreferenceEvents, PlayerProvider, ABC):

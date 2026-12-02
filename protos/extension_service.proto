@@ -174,6 +174,18 @@ service ExtensionHostService {
 
   // Closes an active WebSocket connection with an optional code and reason.
   rpc WsClose(WsCloseRequest) returns (WsCloseResponse);
+
+  // Retrieves paginated song listening analytics (requires Analytics scope).
+  rpc GetAnalytics(GetAnalyticsRequest) returns (GetAnalyticsResponse);
+
+  // Retrieves paginated top artists listening analytics (requires Analytics scope).
+  rpc GetTopArtists(GetTopArtistsRequest) returns (GetTopArtistsResponse);
+
+  // Retrieves paginated top genres listening analytics (requires Analytics scope).
+  rpc GetTopGenres(GetTopGenresRequest) returns (GetTopGenresResponse);
+
+  // Retrieves paginated listening history entries (requires Analytics scope).
+  rpc GetListeningHistory(GetListeningHistoryRequest) returns (GetListeningHistoryResponse);
 }
 
 service ProviderService {

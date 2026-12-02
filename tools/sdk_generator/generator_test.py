@@ -42,6 +42,16 @@ class GeneratorTest(unittest.TestCase):
         self.assertIsNotNone(get_song)
         self.assertEqual(get_song["oneof_variant"], "get_song")
 
+        for rpc_name, variant in [
+            ("GetAnalytics", "get_analytics"),
+            ("GetTopArtists", "get_top_artists"),
+            ("GetTopGenres", "get_top_genres"),
+            ("GetListeningHistory", "get_listening_history"),
+        ]:
+            method = next((m for m in host_methods if m["name"] == rpc_name), None)
+            self.assertIsNotNone(method, f"{rpc_name} should be in host_methods")
+            self.assertEqual(method["oneof_variant"], variant)
+
         queue_changed = next((m for m in guest_methods if m["name"] == "SongQueueChanged"), None)
         self.assertIsNotNone(queue_changed)
         self.assertTrue(queue_changed["is_event"])

@@ -1043,3 +1043,83 @@ pub fn ws_close(req: WsCloseRequest) -> MoosyncResult<WsCloseResponse> {
         Err(MoosyncError::String("Host returned invalid response".into()))
     }
 }
+/// Retrieves paginated song listening analytics (requires Analytics scope).
+pub fn get_analytics(req: GetAnalyticsRequest) -> MoosyncResult<GetAnalyticsResponse> {
+    unsafe {
+        let cmd = MainCommand {
+            command: Some(main_command::Command::GetAnalytics(req)),
+        };
+        let Prost(res) = raw_host::send_main_command(Prost(cmd))
+            .map_err(|e| MoosyncError::String(e.to_string()))?;
+
+        if let Some(main_command_response::Response::Error(e)) = res.response {
+            return Err(MoosyncError::String(e.message));
+        }
+
+        if let Some(main_command_response::Response::GetAnalytics(data)) = res.response {
+            return Ok(data);
+        }
+
+        Err(MoosyncError::String("Host returned invalid response".into()))
+    }
+}
+/// Retrieves paginated top artists listening analytics (requires Analytics scope).
+pub fn get_top_artists(req: GetTopArtistsRequest) -> MoosyncResult<GetTopArtistsResponse> {
+    unsafe {
+        let cmd = MainCommand {
+            command: Some(main_command::Command::GetTopArtists(req)),
+        };
+        let Prost(res) = raw_host::send_main_command(Prost(cmd))
+            .map_err(|e| MoosyncError::String(e.to_string()))?;
+
+        if let Some(main_command_response::Response::Error(e)) = res.response {
+            return Err(MoosyncError::String(e.message));
+        }
+
+        if let Some(main_command_response::Response::GetTopArtists(data)) = res.response {
+            return Ok(data);
+        }
+
+        Err(MoosyncError::String("Host returned invalid response".into()))
+    }
+}
+/// Retrieves paginated top genres listening analytics (requires Analytics scope).
+pub fn get_top_genres(req: GetTopGenresRequest) -> MoosyncResult<GetTopGenresResponse> {
+    unsafe {
+        let cmd = MainCommand {
+            command: Some(main_command::Command::GetTopGenres(req)),
+        };
+        let Prost(res) = raw_host::send_main_command(Prost(cmd))
+            .map_err(|e| MoosyncError::String(e.to_string()))?;
+
+        if let Some(main_command_response::Response::Error(e)) = res.response {
+            return Err(MoosyncError::String(e.message));
+        }
+
+        if let Some(main_command_response::Response::GetTopGenres(data)) = res.response {
+            return Ok(data);
+        }
+
+        Err(MoosyncError::String("Host returned invalid response".into()))
+    }
+}
+/// Retrieves paginated listening history entries (requires Analytics scope).
+pub fn get_listening_history(req: GetListeningHistoryRequest) -> MoosyncResult<GetListeningHistoryResponse> {
+    unsafe {
+        let cmd = MainCommand {
+            command: Some(main_command::Command::GetListeningHistory(req)),
+        };
+        let Prost(res) = raw_host::send_main_command(Prost(cmd))
+            .map_err(|e| MoosyncError::String(e.to_string()))?;
+
+        if let Some(main_command_response::Response::Error(e)) = res.response {
+            return Err(MoosyncError::String(e.message));
+        }
+
+        if let Some(main_command_response::Response::GetListeningHistory(data)) = res.response {
+            return Ok(data);
+        }
+
+        Err(MoosyncError::String("Host returned invalid response".into()))
+    }
+}

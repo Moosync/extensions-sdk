@@ -770,3 +770,67 @@ func WsClose(req *extensions.WsCloseRequest) (*extensions.WsCloseResponse, error
 	}
 	return nil, errors.New("Invalid response type from host")
 }
+// GetAnalytics Retrieves paginated song listening analytics (requires Analytics scope).
+func GetAnalytics(req *extensions.GetAnalyticsRequest) (*extensions.GetAnalyticsResponse, error) {
+	cmd := &extensions.MainCommand{
+		Command: &extensions.MainCommand_GetAnalytics{
+			GetAnalytics: req,
+		},
+	}
+	res, err := DispatchMainCommand(cmd)
+	if err != nil {
+		return nil, err
+	}
+	if v, ok := res.Response.(*extensions.MainCommandResponse_GetAnalytics); ok {
+		return v.GetAnalytics, nil
+	}
+	return nil, errors.New("Invalid response type from host")
+}
+// GetTopArtists Retrieves paginated top artists listening analytics (requires Analytics scope).
+func GetTopArtists(req *extensions.GetTopArtistsRequest) (*extensions.GetTopArtistsResponse, error) {
+	cmd := &extensions.MainCommand{
+		Command: &extensions.MainCommand_GetTopArtists{
+			GetTopArtists: req,
+		},
+	}
+	res, err := DispatchMainCommand(cmd)
+	if err != nil {
+		return nil, err
+	}
+	if v, ok := res.Response.(*extensions.MainCommandResponse_GetTopArtists); ok {
+		return v.GetTopArtists, nil
+	}
+	return nil, errors.New("Invalid response type from host")
+}
+// GetTopGenres Retrieves paginated top genres listening analytics (requires Analytics scope).
+func GetTopGenres(req *extensions.GetTopGenresRequest) (*extensions.GetTopGenresResponse, error) {
+	cmd := &extensions.MainCommand{
+		Command: &extensions.MainCommand_GetTopGenres{
+			GetTopGenres: req,
+		},
+	}
+	res, err := DispatchMainCommand(cmd)
+	if err != nil {
+		return nil, err
+	}
+	if v, ok := res.Response.(*extensions.MainCommandResponse_GetTopGenres); ok {
+		return v.GetTopGenres, nil
+	}
+	return nil, errors.New("Invalid response type from host")
+}
+// GetListeningHistory Retrieves paginated listening history entries (requires Analytics scope).
+func GetListeningHistory(req *extensions.GetListeningHistoryRequest) (*extensions.GetListeningHistoryResponse, error) {
+	cmd := &extensions.MainCommand{
+		Command: &extensions.MainCommand_GetListeningHistory{
+			GetListeningHistory: req,
+		},
+	}
+	res, err := DispatchMainCommand(cmd)
+	if err != nil {
+		return nil, err
+	}
+	if v, ok := res.Response.(*extensions.MainCommandResponse_GetListeningHistory); ok {
+		return v.GetListeningHistory, nil
+	}
+	return nil, errors.New("Invalid response type from host")
+}

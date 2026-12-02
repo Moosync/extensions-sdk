@@ -87,6 +87,14 @@ import {
   WsSendResponse,
   WsCloseRequest,
   WsCloseResponse,
+  GetAnalyticsRequest,
+  GetAnalyticsResponse,
+  GetTopArtistsRequest,
+  GetTopArtistsResponse,
+  GetTopGenresRequest,
+  GetTopGenresResponse,
+  GetListeningHistoryRequest,
+  GetListeningHistoryResponse,
 } from "./protos/extensions_pb.js";
 import { sendMainCommand } from "./utils.js";
 
@@ -841,6 +849,78 @@ export async function wsClose(req?: WsCloseRequest): Promise<WsCloseResponse | u
     })
   );
   if (response.response.case === "wsClose") {
+    return response.response.value;
+  }
+  return undefined;
+}
+
+/**
+ * Retrieves paginated song listening analytics (requires Analytics scope).
+ */
+export async function getAnalytics(req?: GetAnalyticsRequest): Promise<GetAnalyticsResponse | undefined> {
+  const response = await sendMainCommand(
+    new MainCommand({
+      command: {
+        case: "getAnalytics",
+        value: req ?? new GetAnalyticsRequest(),
+      },
+    })
+  );
+  if (response.response.case === "getAnalytics") {
+    return response.response.value;
+  }
+  return undefined;
+}
+
+/**
+ * Retrieves paginated top artists listening analytics (requires Analytics scope).
+ */
+export async function getTopArtists(req?: GetTopArtistsRequest): Promise<GetTopArtistsResponse | undefined> {
+  const response = await sendMainCommand(
+    new MainCommand({
+      command: {
+        case: "getTopArtists",
+        value: req ?? new GetTopArtistsRequest(),
+      },
+    })
+  );
+  if (response.response.case === "getTopArtists") {
+    return response.response.value;
+  }
+  return undefined;
+}
+
+/**
+ * Retrieves paginated top genres listening analytics (requires Analytics scope).
+ */
+export async function getTopGenres(req?: GetTopGenresRequest): Promise<GetTopGenresResponse | undefined> {
+  const response = await sendMainCommand(
+    new MainCommand({
+      command: {
+        case: "getTopGenres",
+        value: req ?? new GetTopGenresRequest(),
+      },
+    })
+  );
+  if (response.response.case === "getTopGenres") {
+    return response.response.value;
+  }
+  return undefined;
+}
+
+/**
+ * Retrieves paginated listening history entries (requires Analytics scope).
+ */
+export async function getListeningHistory(req?: GetListeningHistoryRequest): Promise<GetListeningHistoryResponse | undefined> {
+  const response = await sendMainCommand(
+    new MainCommand({
+      command: {
+        case: "getListeningHistory",
+        value: req ?? new GetListeningHistoryRequest(),
+      },
+    })
+  );
+  if (response.response.case === "getListeningHistory") {
     return response.response.value;
   }
   return undefined;
