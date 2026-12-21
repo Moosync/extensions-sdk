@@ -21,6 +21,7 @@ except ImportError:
 
 
 VALID_HASH_ALGORITHMS = {"sha256", "sha512", "md5"}
+VALID_ICON_EXTENSIONS = {".png", ".webp", ".jpg", ".jpeg"}
 VALID_OS = {"linux", "windows", "macos", "android", "ios", "freebsd", "universal", ""}
 VALID_ARCH = {"x86_64", "aarch64", "x86", "arm", "universal", ""}
 REVERSE_DOMAIN_RE = re.compile(r"^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*){2,}$")
@@ -118,6 +119,11 @@ def main():
     if args.entry_path:
         build.file_hashes[os.path.basename(args.entry)] = compute_sha256(args.entry_path)
     if args.icon:
+        icon_ext = os.path.splitext(args.icon.split("?", 1)[0].split("#", 1)[0])[1].lower()
+        if icon_ext not in VALID_ICON_EXTENSIONS:
+            raise ValueError(
+                f"Unsupported icon format '{args.icon}': use one of {sorted(VALID_ICON_EXTENSIONS)}"
+            )
         m.icon = args.icon
         if args.icon_path:
             build.file_hashes[os.path.basename(args.icon)] = compute_sha256(args.icon_path)

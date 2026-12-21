@@ -302,7 +302,14 @@ def generate_manifest_pb(
     map_arg("package_name", package_name)
     map_arg("display_name", display_name)
     map_arg("version", version)
-    map_arg("icon", icon)
+
+    if icon != None:
+        if type(icon) == "string" and (
+            icon.startswith("http://") or icon.startswith("https://")
+        ):
+            pkg_args["icon_val"] = icon
+        else:
+            pkg_args["icon_file"] = icon
 
     if allowed_hosts != None:
         if is_file_like(allowed_hosts):
