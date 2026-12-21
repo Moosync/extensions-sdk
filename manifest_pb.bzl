@@ -93,6 +93,7 @@ def _normalize_binaries(binaries):
                     "name": str(b_name),
                     "path": str(b_cfg.get("path", b_name)),
                     "hashes": hashes,
+                    "bundle_file": str(b_cfg.get("bundle_file", "")),
                     "justification": str(b_cfg.get("justification", "")),
                 })
     elif type(binaries) == "list":
@@ -111,6 +112,7 @@ def _normalize_binaries(binaries):
                     "name": b_name,
                     "path": b_path,
                     "hashes": hashes,
+                    "bundle_file": str(item.get("bundle_file", "")),
                     "justification": str(item.get("justification", "")),
                 })
             else:

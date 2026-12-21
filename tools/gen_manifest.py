@@ -35,6 +35,22 @@ def compute_sha256(file_path):
     return h.hexdigest()
 
 
+def compute_binary_hashes(file_path):
+    h_sha256 = hashlib.sha256()
+    h_sha512 = hashlib.sha512()
+    h_md5 = hashlib.md5()
+    with open(file_path, "rb") as f:
+        while chunk := f.read(65536):
+            h_sha256.update(chunk)
+            h_sha512.update(chunk)
+            h_md5.update(chunk)
+    return {
+        "sha256": h_sha256.hexdigest(),
+        "sha512": h_sha512.hexdigest(),
+        "md5": h_md5.hexdigest(),
+    }
+
+
 def normalize_directory(path_str):
     """Returns normalized directory of a path."""
     clean = path_str.replace("\\", "/").rstrip("/")
@@ -177,6 +193,8 @@ def main():
             "justification": "",
         })
 
+    extra_files_by_name = {os.path.basename(p): p for p in args.extra_file}
+
     # Validate Binaries & directory containment in allowed_paths
     for b_item in binaries_data:
         b_name = b_item.get("name") or b_item.get("path", "")
@@ -185,16 +203,29 @@ def main():
             raise ValueError("Binary must specify a valid name or path.")
 
         hashes = b_item.get("hashes", {})
-        valid_hashes = {
-            alg.lower(): h.strip().lower()
-            for alg, h in hashes.items()
-            if alg.lower() in VALID_HASH_ALGORITHMS and h.strip()
-        }
-        if not valid_hashes:
-            raise ValueError(
-                f"Binary '{b_path}' must have at least one valid hash among {sorted(VALID_HASH_ALGORITHMS)}. Found: {hashes}"
-            )
-        b_item["valid_hashes"] = valid_hashes
+        bundle_file = str(b_item.get("bundle_file", "")).strip()
+        if bundle_file:
+            if any(str(h).strip() for h in hashes.values()):
+                raise ValueError(
+                    f"Binary '{b_path}' cannot specify both 'bundle_file' and explicit hashes."
+                )
+            bundle_path = extra_files_by_name.get(bundle_file)
+            if not bundle_path:
+                raise ValueError(
+                    f"Binary '{b_path}' references bundle_file '{bundle_file}', which was not found in bundled files."
+                )
+            b_item["valid_hashes"] = compute_binary_hashes(bundle_path)
+        else:
+            valid_hashes = {
+                alg.lower(): h.strip().lower()
+                for alg, h in hashes.items()
+                if alg.lower() in VALID_HASH_ALGORITHMS and h.strip()
+            }
+            if not valid_hashes:
+                raise ValueError(
+                    f"Binary '{b_path}' must have at least one valid hash among {sorted(VALID_HASH_ALGORITHMS)}. Found: {hashes}"
+                )
+            b_item["valid_hashes"] = valid_hashes
 
         # Check binary directory presence in allowed_paths
         binary_dir = normalize_directory(b_path)

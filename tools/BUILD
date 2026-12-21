@@ -64,6 +64,18 @@ py_binary(
     ],
 )
 
+py_test(
+    name = "gen_manifest_test",
+    srcs = ["gen_manifest_test.py"],
+    data = ["gen_manifest.py"],
+    main = "gen_manifest_test.py",
+    deps = [
+        "//protos:extensions_py_proto",
+        "//protos:moosync_python_root",
+        "@com_google_protobuf//:protobuf_python",
+    ],
+)
+
 py_binary(
     name = "sign_extension",
     srcs = ["sign_extension.py"],
