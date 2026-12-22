@@ -353,6 +353,7 @@ func (c *ChildProcess) ReadStdoutString(maxBytes uint64) (string, error) {
 }
 
 func (c *ChildProcess) Kill() (bool, error) {
+	c.Remove()
 	resp, err := KillProcess(&extensions.KillProcessRequest{
 		ProcessId: c.ID,
 	})

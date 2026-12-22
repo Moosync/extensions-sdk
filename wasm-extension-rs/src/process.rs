@@ -15,12 +15,15 @@
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 use std::collections::HashMap;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, LazyLock, Mutex};
 
 use extensions_proto::moosync::types::{
-    GetProcessStatusRequest, KillProcessRequest, ProcessEventRequest, ReadProcessStdoutRequest,
-    SpawnProcessRequest, WriteProcessStdinRequest, process_event_request,
+    GetProcessStatusRequest, ProcessEventRequest, ReadProcessStdoutRequest, SpawnProcessRequest,
+    WriteProcessStdinRequest, process_event_request,
 };
+#[cfg(not(test))]
+use extensions_proto::moosync::types::KillProcessRequest;
 
 use crate::api::{self, MoosyncResult};
 use crate::handler::MoosyncError;
@@ -33,17 +36,52 @@ struct ProcessHandlers {
     on_stdout: Option<OutputCallback>,
     on_stderr: Option<OutputCallback>,
     on_exit: Option<ExitCallback>,
+    terminated: Option<Arc<AtomicBool>>,
 }
 
 static PROCESS_HANDLERS: LazyLock<Mutex<HashMap<u64, ProcessHandlers>>> =
     LazyLock::new(|| Mutex::new(HashMap::new()));
 
+#[cfg(test)]
+static TEST_KILLED_IDS: LazyLock<Mutex<Vec<u64>>> = LazyLock::new(|| Mutex::new(Vec::new()));
+
+fn remove_process_handlers(process_id: u64) {
+    let mut handlers = PROCESS_HANDLERS.lock().unwrap();
+    handlers.remove(&process_id);
+}
+
+#[cfg(not(test))]
+fn kill_process_on_host(process_id: u64) -> MoosyncResult<bool> {
+    let req = KillProcessRequest { process_id };
+    let resp = api::kill_process(req)?;
+    Ok(resp.success)
+}
+
+#[cfg(test)]
+fn kill_process_on_host(process_id: u64) -> MoosyncResult<bool> {
+    TEST_KILLED_IDS.lock().unwrap().push(process_id);
+    Ok(true)
+}
+
 pub struct ChildProcess {
     pub id: usize,
     pub pid: u32,
+    terminated: Arc<AtomicBool>,
 }
 
 impl ChildProcess {
+    fn new(id: usize, pid: u32) -> Self {
+        let terminated = Arc::new(AtomicBool::new(false));
+        let mut handlers = PROCESS_HANDLERS.lock().unwrap();
+        let entry = handlers.entry(id as u64).or_default();
+        entry.terminated = Some(Arc::clone(&terminated));
+        Self {
+            id,
+            pid,
+            terminated,
+        }
+    }
+
     pub(crate) fn handle_event(req: ProcessEventRequest) {
         let process_id = req.process_id;
         match req.event {
@@ -67,14 +105,17 @@ impl ChildProcess {
                 }
             }
             Some(process_event_request::Event::Exited(code)) => {
-                let cb = {
+                let removed = {
                     let mut handlers = PROCESS_HANDLERS.lock().unwrap();
-                    handlers
-                        .remove(&process_id)
-                        .and_then(|entry| entry.on_exit)
+                    handlers.remove(&process_id)
                 };
-                if let Some(cb) = cb {
-                    cb(code);
+                if let Some(entry) = removed {
+                    if let Some(flag) = entry.terminated {
+                        flag.store(true, Ordering::SeqCst);
+                    }
+                    if let Some(cb) = entry.on_exit {
+                        cb(code);
+                    }
                 }
             }
             None => {}
@@ -132,11 +173,10 @@ impl ChildProcess {
     }
 
     pub fn kill(&self) -> MoosyncResult<bool> {
-        let req = KillProcessRequest {
-            process_id: self.id as u64,
-        };
-        let resp = api::kill_process(req)?;
-        Ok(resp.success)
+        remove_process_handlers(self.id as u64);
+        let killed = kill_process_on_host(self.id as u64)?;
+        self.terminated.store(true, Ordering::SeqCst);
+        Ok(killed)
     }
 
     pub fn get_status(&self) -> MoosyncResult<(bool, Option<i32>)> {
@@ -144,7 +184,19 @@ impl ChildProcess {
             process_id: self.id as u64,
         };
         let resp = api::get_process_status(req)?;
+        if !resp.is_running {
+            self.terminated.store(true, Ordering::SeqCst);
+        }
         Ok((resp.is_running, resp.exit_code))
+    }
+}
+
+impl Drop for ChildProcess {
+    fn drop(&mut self) {
+        remove_process_handlers(self.id as u64);
+        if !self.terminated.swap(true, Ordering::SeqCst) {
+            let _ = kill_process_on_host(self.id as u64);
+        }
     }
 }
 
@@ -159,10 +211,7 @@ pub fn spawn_process(
         env: env.clone(),
     };
     let resp = api::host_spawn_process(req)?;
-    Ok(ChildProcess {
-        id: resp.process_id as usize,
-        pid: resp.pid,
-    })
+    Ok(ChildProcess::new(resp.process_id as usize, resp.pid))
 }
 
 #[cfg(test)]
@@ -172,7 +221,7 @@ mod tests {
 
     #[test]
     fn test_child_process_handle_event() {
-        let proc = ChildProcess { id: 9876, pid: 100 };
+        let proc = ChildProcess::new(9876, 100);
         let stdout_buf = Arc::new(Mutex::new(Vec::new()));
         let stderr_buf = Arc::new(Mutex::new(Vec::new()));
         let exit_codes = Arc::new(Mutex::new(Vec::new()));
@@ -206,5 +255,79 @@ mod tests {
         assert_eq!(*stdout_buf.lock().unwrap(), b"hello ");
         assert_eq!(*stderr_buf.lock().unwrap(), b"warn");
         assert_eq!(*exit_codes.lock().unwrap(), vec![0]);
+    }
+
+    #[test]
+    fn test_child_process_drop_kills_and_cleans_handlers() {
+        let id = 9881usize;
+        {
+            let proc = ChildProcess::new(id, 101);
+            proc.on_stdout(|_| {});
+        }
+
+        assert!(!PROCESS_HANDLERS.lock().unwrap().contains_key(&(id as u64)));
+        assert_eq!(
+            TEST_KILLED_IDS
+                .lock()
+                .unwrap()
+                .iter()
+                .filter(|&&killed| killed == id as u64)
+                .count(),
+            1
+        );
+    }
+
+    #[test]
+    fn test_child_process_kill_prevents_double_kill_on_drop() {
+        let id = 9882usize;
+        let killed = {
+            let proc = ChildProcess::new(id, 102);
+            proc.on_stderr(|_| {});
+            proc.kill()
+        };
+
+        assert!(killed.unwrap());
+        assert!(!PROCESS_HANDLERS.lock().unwrap().contains_key(&(id as u64)));
+        assert_eq!(
+            TEST_KILLED_IDS
+                .lock()
+                .unwrap()
+                .iter()
+                .filter(|&&killed_id| killed_id == id as u64)
+                .count(),
+            1
+        );
+    }
+
+    #[test]
+    fn test_child_process_exited_prevents_kill_on_drop_inside_callback() {
+        let id = 9883usize;
+        let holder = Arc::new(Mutex::new(Some(ChildProcess::new(id, 103))));
+        let holder_for_cb = Arc::clone(&holder);
+        holder
+            .lock()
+            .unwrap()
+            .as_ref()
+            .unwrap()
+            .on_exit(move |_| {
+                drop(holder_for_cb.lock().unwrap().take());
+            });
+
+        ChildProcess::handle_event(ProcessEventRequest {
+            process_id: id as u64,
+            event: Some(process_event_request::Event::Exited(0)),
+        });
+
+        assert!(holder.lock().unwrap().is_none());
+        assert!(!PROCESS_HANDLERS.lock().unwrap().contains_key(&(id as u64)));
+        assert_eq!(
+            TEST_KILLED_IDS
+                .lock()
+                .unwrap()
+                .iter()
+                .filter(|&&killed_id| killed_id == id as u64)
+                .count(),
+            0
+        );
     }
 }

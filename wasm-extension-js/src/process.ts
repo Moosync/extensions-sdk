@@ -125,6 +125,7 @@ export class ChildProcess {
    * Terminates the running child process on the host.
    */
   async kill(): Promise<boolean> {
+    ChildProcess.handlers.delete(BigInt(this.id));
     const res = await generatedKillProcess(
       new KillProcessRequest({
         processId: BigInt(this.id),

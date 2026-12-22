@@ -74,6 +74,7 @@ class ChildProcess:
         entry.on_exit = callback
 
     def kill(self) -> bool:
+        ChildProcess._handlers.pop(self.id, None)
         req = extensions_pb2.KillProcessRequest(process_id=self.id)
         resp = host_kill_process(req)
         return resp.success if resp else False
