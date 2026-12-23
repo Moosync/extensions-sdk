@@ -77,6 +77,10 @@ genrule(
         "src/protos/themes_pb.js",
     ],
     cmd = """
+        NODE_BIN="$(NODE_PATH)"
+        NODE_DIR="$$(cd "$$(dirname "$$NODE_BIN")" && pwd)"
+        export PATH="$$NODE_DIR:$$PATH"
+
         OUT_DIR=$(@D)/src/protos
         mkdir -p $$OUT_DIR
 
@@ -111,7 +115,11 @@ genrule(
         find "$$OUT_DIR" -mindepth 2 -type f -exec mv -f {} "$$OUT_DIR/" \\;
         find "$$OUT_DIR" -mindepth 1 -type d -exec rm -rf {} +
     """,
-    tools = ["@com_google_protobuf//:protoc"],
+    toolchains = ["@rules_nodejs//nodejs:current_node_toolchain"],
+    tools = [
+        "@com_google_protobuf//:protoc",
+        "@rules_nodejs//nodejs:current_node_toolchain",
+    ],
 )
 
 genrule(
