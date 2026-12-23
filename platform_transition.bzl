@@ -88,7 +88,8 @@ def _package_single_variant(
         signing_key,
         visibility,
         os_val = None,
-        arch_val = None):
+        arch_val = None,
+        webview_keys = None):
     manifest_pb_targets = generate_manifest_pb(
         name = variant_name,
         display_name = display_name,
@@ -104,6 +105,7 @@ def _package_single_variant(
         wasm_target = wasm_target,
         os = os_val,
         arch = arch_val,
+        webview_keys = webview_keys,
     )
 
     unpacked_name = variant_name + "_unpacked"
@@ -142,7 +144,8 @@ def build_extension_packages(
         signing_key = None,
         visibility = None,
         os = None,
-        arch = None):
+        arch = None,
+        webview_keys = None):
     """Builds universal or multi-platform .msxt packages for an extension."""
     if not platforms:
         wasm_target = compile_wasm_fn(name, srcs)
@@ -163,6 +166,7 @@ def build_extension_packages(
             visibility = visibility,
             os_val = os,
             arch_val = arch,
+            webview_keys = webview_keys,
         )
         native.filegroup(
             name = name,
@@ -177,6 +181,7 @@ def build_extension_packages(
         "binaries": binaries,
         "allowed_paths": allowed_paths,
         "allowed_hosts": allowed_hosts,
+        "webview_keys": webview_keys,
     })
 
     shared_wasm = compile_wasm_fn(name, srcs) if srcs else None
@@ -223,6 +228,7 @@ def build_extension_packages(
             visibility = visibility,
             os_val = plat_os,
             arch_val = plat_arch,
+            webview_keys = plat_cfg.get("webview_keys", webview_keys),
         )
         all_outputs.append(msxt)
 
