@@ -124,6 +124,23 @@ def _normalize_binaries(binaries):
                 })
     return res
 
+def _normalize_webview_keys(webview_keys):
+    if not webview_keys:
+        return []
+    res = []
+    for item in webview_keys:
+        if type(item) != "dict":
+            fail("Each webview_keys entry must be a dict with 'storage', 'origin', 'key', and 'justification'")
+        res.append({
+            "storage": str(item.get("storage", "")),
+            "origin": str(item.get("origin", "")),
+            "key": str(item.get("key", "")),
+            "database": str(item.get("database", "")),
+            "store": str(item.get("store", "")),
+            "justification": str(item.get("justification", "")),
+        })
+    return res
+
 def _moosync_extension_package_impl(ctx):
     out_files = []
 
@@ -188,6 +205,9 @@ def _moosync_extension_package_impl(ctx):
         for b in ctx.attr.binaries_val:
             args.add("--binary", expand(b))
 
+    if ctx.attr.webview_keys_json:
+        args.add("--webview-keys-json", ctx.attr.webview_keys_json)
+
     if ctx.attr.scopes_json:
         args.add("--scopes-json", ctx.attr.scopes_json)
     elif ctx.attr.scopes_val:
@@ -233,6 +253,7 @@ moosync_extension_package = rule(
         "hosts_json": attr.string(default = ""),
         "paths_json": attr.string(default = ""),
         "binaries_json": attr.string(default = ""),
+        "webview_keys_json": attr.string(default = ""),
         "scopes_json": attr.string(default = ""),
         "os": attr.string(default = ""),
         "arch": attr.string(default = ""),
@@ -269,6 +290,7 @@ def generate_manifest_pb(
         allowed_hosts = None,
         allowed_paths = None,
         binaries = None,
+        webview_keys = None,
         scopes = None,
         data = [],
         visibility = None,
@@ -330,6 +352,9 @@ def generate_manifest_pb(
             pkg_args["binaries_file"] = binaries
         else:
             pkg_args["binaries_json"] = json.encode(_normalize_binaries(binaries))
+
+    if webview_keys != None:
+        pkg_args["webview_keys_json"] = json.encode(_normalize_webview_keys(webview_keys))
 
     if scopes != None:
         if is_file_like(scopes):

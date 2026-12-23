@@ -18,6 +18,7 @@ class GenManifestTest(unittest.TestCase):
         tmp_dir: str,
         binaries: list[dict],
         extra_files: list[str] | None = None,
+        webview_keys: list[dict] | None = None,
     ) -> tuple[subprocess.CompletedProcess[str], str]:
         entry_path = os.path.join(tmp_dir, "spotify.wasm")
         with open(entry_path, "wb") as f:
@@ -49,6 +50,8 @@ class GenManifestTest(unittest.TestCase):
         ]
         for extra in extra_files or []:
             cmd.extend(["--extra-file", extra])
+        if webview_keys is not None:
+            cmd.extend(["--webview-keys-json", json.dumps(webview_keys)])
 
         proc = subprocess.run(cmd, capture_output=True, text=True)
         return proc, out_path
@@ -148,6 +151,83 @@ class GenManifestTest(unittest.TestCase):
             self.assertEqual(hashes["sha256"], "abcd")
             self.assertEqual(hashes["sha512"], "1234")
             self.assertEqual(hashes["md5"], "ef01")
+
+    def test_webview_keys_valid_entries(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            webview_keys = [
+                {
+                    "storage": "cookie",
+                    "origin": "https://music.example.com/login",
+                    "key": "session",
+                    "justification": "Authenticates API requests",
+                },
+                {
+                    "storage": "indexed_db",
+                    "origin": "http://localhost:8080/auth",
+                    "database": "auth_db",
+                    "store": "sessions",
+                    "key": "oauth_token",
+                    "justification": "Reads OAuth token from IndexedDB",
+                },
+            ]
+
+            proc, out_path = self._run_gen_manifest(tmp_dir, [], webview_keys=webview_keys)
+
+            self.assertEqual(proc.returncode, 0, msg=proc.stderr)
+            with open(out_path, "rb") as f:
+                manifest = extensions_pb2.ExtensionManifest.FromString(f.read())
+            self.assertEqual(len(manifest.permissions.webview_keys), 2)
+            self.assertEqual(manifest.permissions.webview_keys[0].origin, "https://music.example.com")
+            self.assertEqual(manifest.permissions.webview_keys[1].database, "auth_db")
+
+    def test_webview_keys_missing_justification_rejected(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            webview_keys = [
+                {
+                    "storage": "cookie",
+                    "origin": "https://music.example.com",
+                    "key": "session",
+                    "justification": "   ",
+                }
+            ]
+
+            proc, _ = self._run_gen_manifest(tmp_dir, [], webview_keys=webview_keys)
+
+            self.assertNotEqual(proc.returncode, 0)
+            self.assertIn("justification", proc.stderr)
+
+    def test_webview_keys_invalid_origin_rejected(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            webview_keys = [
+                {
+                    "storage": "local_storage",
+                    "origin": "https://*.example.com",
+                    "key": "token",
+                    "justification": "Auth token",
+                }
+            ]
+
+            proc, _ = self._run_gen_manifest(tmp_dir, [], webview_keys=webview_keys)
+
+            self.assertNotEqual(proc.returncode, 0)
+            self.assertIn("origin", proc.stderr)
+
+    def test_webview_keys_indexed_db_missing_store_rejected(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            webview_keys = [
+                {
+                    "storage": "indexed_db",
+                    "origin": "https://music.example.com",
+                    "database": "auth_db",
+                    "key": "token",
+                    "justification": "Auth token",
+                }
+            ]
+
+            proc, _ = self._run_gen_manifest(tmp_dir, [], webview_keys=webview_keys)
+
+            self.assertNotEqual(proc.returncode, 0)
+            self.assertIn("store", proc.stderr)
 
 
 if __name__ == "__main__":

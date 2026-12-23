@@ -5,6 +5,7 @@ import json
 import os
 import re
 import sys
+from urllib.parse import urlparse
 
 # Ensure external repos with protos (e.g. moosync) are in sys.path
 for p in list(sys.path):
@@ -21,6 +22,7 @@ except ImportError:
 
 
 VALID_HASH_ALGORITHMS = {"sha256", "sha512", "md5"}
+VALID_WEBVIEW_STORAGE = {"cookie", "local_storage", "indexed_db"}
 VALID_ICON_EXTENSIONS = {".png", ".webp", ".jpg", ".jpeg"}
 VALID_OS = {"linux", "windows", "macos", "android", "ios", "freebsd", "universal", ""}
 VALID_ARCH = {"x86_64", "aarch64", "x86", "arm", "universal", ""}
@@ -77,6 +79,67 @@ def is_path_covered(target_dir, allowed_paths):
     return False
 
 
+def validate_webview_keys(webview_keys_data):
+    validated = []
+    seen = set()
+    for item in webview_keys_data:
+        storage = str(item.get("storage", "")).strip().lower()
+        if storage not in VALID_WEBVIEW_STORAGE:
+            raise ValueError(
+                f"Invalid webview_keys storage '{storage}'. Allowed: {sorted(VALID_WEBVIEW_STORAGE)}"
+            )
+        origin = str(item.get("origin", "")).strip()
+        if not origin or "*" in origin:
+            raise ValueError(f"Invalid webview_keys origin '{origin}': wildcards are not allowed.")
+        parsed = urlparse(origin)
+        is_localhost = parsed.hostname in {"localhost", "127.0.0.1"}
+        valid_scheme = parsed.scheme == "https" or (parsed.scheme == "http" and is_localhost)
+        if not valid_scheme or not parsed.hostname:
+            raise ValueError(
+                f"Invalid webview_keys origin '{origin}': expected an exact https:// or localhost URL."
+            )
+        port_suffix = f":{parsed.port}" if parsed.port else ""
+        normalized_origin = f"{parsed.scheme}://{parsed.hostname}{port_suffix}"
+
+        key = str(item.get("key", "")).strip()
+        if not key:
+            raise ValueError(f"webview_keys entry for '{normalized_origin}' has an empty key.")
+
+        justification = str(item.get("justification", "")).strip()
+        if not justification:
+            raise ValueError(
+                f"webview_keys entry '{key}' on '{normalized_origin}' must provide a non-empty justification."
+            )
+
+        database = str(item.get("database", "")).strip()
+        store = str(item.get("store", "")).strip()
+        if storage == "indexed_db":
+            if not database or not store:
+                raise ValueError(
+                    f"IndexedDB webview_keys entry '{key}' must specify both 'database' and 'store'."
+                )
+        elif database or store:
+            raise ValueError(
+                f"webview_keys entry '{key}' must not specify 'database' or 'store' for storage '{storage}'."
+            )
+
+        identity = (storage, normalized_origin, database, store, key)
+        if identity in seen:
+            raise ValueError(f"Duplicate webview_keys entry '{key}' on '{normalized_origin}'.")
+        seen.add(identity)
+        validated.append(
+            {
+                "storage": storage,
+                "origin": normalized_origin,
+                "key": key,
+                "database": database,
+                "store": store,
+                "justification": justification,
+            }
+        )
+    return validated
+
+
 def main():
     parser = argparse.ArgumentParser(description="Generate manifest.pb")
     parser.add_argument("--out", required=True, help="Output manifest.pb path")
@@ -100,6 +163,7 @@ def main():
     parser.add_argument("--hosts-json", default="", help="JSON array of HostPermission")
     parser.add_argument("--paths-json", default="", help="JSON array of PathPermission")
     parser.add_argument("--binaries-json", default="", help="JSON array of BinaryPermission")
+    parser.add_argument("--webview-keys-json", default="", help="JSON array of WebviewKeyPermission")
     parser.add_argument("--scopes-json", default="", help="JSON array of ScopePermission")
 
     # Legacy CLI arguments for fallback compatibility
@@ -193,6 +257,13 @@ def main():
             "justification": "",
         })
 
+    # Process WebView key permissions
+    webview_keys_data = (
+        validate_webview_keys(json.loads(args.webview_keys_json))
+        if args.webview_keys_json
+        else []
+    )
+
     extra_files_by_name = {os.path.basename(p): p for p in args.extra_file}
 
     # Validate Binaries & directory containment in allowed_paths
@@ -236,7 +307,7 @@ def main():
             )
 
     # Populate ManifestPermissions
-    if hosts_data or paths_data or binaries_data:
+    if hosts_data or paths_data or binaries_data or webview_keys_data:
         perms = extensions_pb2.ManifestPermissions()
 
         for h_item in hosts_data:
@@ -264,6 +335,22 @@ def main():
             bp.justification = b_item.get("justification", "").strip()
             for alg, h in b_item["valid_hashes"].items():
                 bp.hashes[alg] = h
+
+        storage_enum_map = {
+            "cookie": extensions_pb2.WEBVIEW_STORAGE_COOKIE,
+            "local_storage": extensions_pb2.WEBVIEW_STORAGE_LOCAL_STORAGE,
+            "indexed_db": extensions_pb2.WEBVIEW_STORAGE_INDEXED_DB,
+        }
+        for wk_item in webview_keys_data:
+            wk = perms.webview_keys.add()
+            wk.storage = storage_enum_map[wk_item["storage"]]
+            wk.origin = wk_item["origin"]
+            wk.key = wk_item["key"]
+            wk.justification = wk_item["justification"]
+            if wk_item["database"]:
+                wk.database = wk_item["database"]
+            if wk_item["store"]:
+                wk.store = wk_item["store"]
 
         m.permissions.CopyFrom(perms)
 
