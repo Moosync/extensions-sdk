@@ -2,7 +2,7 @@
 import contextvars
 import json
 from collections.abc import Callable
-from typing import TYPE_CHECKING, TypeVar
+from typing import TYPE_CHECKING, Any, TypeVar
 
 import extism
 from google.protobuf.message import Message
@@ -36,6 +36,11 @@ from moounit.passthrough import (
 )
 from moounit.recorder import Recorder
 from moounit.sanitize import sanitize_main_command
+from moounit.webview import (
+    WebviewLoginExpectation,
+    build_captured_entries,
+    resolve_allowed_webview_rules,
+)
 
 current_scope = contextvars.ContextVar("current_scope", default=Scope.SESSION)
 
@@ -53,6 +58,8 @@ class ExpectationManager(GeneratedMoounitExpectationClient):
         self._last_http_result: HttpResult | None = None
         self.local_expectations: list[Expectation] = []
         self.session_expectations: list[Expectation] = []
+        self.local_webview_expectations: list[WebviewLoginExpectation] = []
+        self.session_webview_expectations: list[WebviewLoginExpectation] = []
 
     @property
     def passthrough_enabled(self) -> bool:
@@ -111,10 +118,115 @@ class ExpectationManager(GeneratedMoounitExpectationClient):
             test_name=test_name,
         )
 
+    def expect_webview_login(
+        self,
+        *,
+        cookies: dict[str | tuple[str, str], str] | None = None,
+        local_storage: dict[str | tuple[str, str], str] | None = None,
+        indexed_db: list[dict[str, str]] | None = None,
+        captured_keys: list[Any] | None = None,
+        final_url: str | None = None,
+        url: str | None = None,
+        times: int = 1,
+    ) -> None:
+        target = (
+            self.local_webview_expectations
+            if current_scope.get() == Scope.LOCAL
+            else self.session_webview_expectations
+        )
+        target.append(
+            WebviewLoginExpectation(
+                cookies=cookies,
+                local_storage=local_storage,
+                indexed_db=indexed_db,
+                captured_keys=captured_keys,
+                final_url=final_url,
+                url=url,
+                times=times,
+            )
+        )
+
+    def resolve_webview_login(
+        self,
+        login_url: str,
+        webview_config: Any,
+        manifest: Any,
+    ) -> dict[str, Any]:
+        allowed_rules = resolve_allowed_webview_rules(
+            manifest, login_url, webview_config
+        )
+        req_payload: dict[str, Any] = {
+            "url": str(login_url).strip(),
+            "allowed_keys": [rule.to_selector_dict() for rule in allowed_rules],
+        }
+        completion_prefix = getattr(webview_config, "completion_url_prefix", None)
+        if completion_prefix:
+            completion_prefix = str(completion_prefix).strip()
+            if completion_prefix:
+                req_payload["completion_url_prefix"] = completion_prefix
+
+        scope = current_scope.get()
+        exp = self._consume_expectation(
+            self.local_webview_expectations,
+            self.session_webview_expectations,
+            lambda e: e.url is None
+            or e.url == req_payload["url"]
+            or req_payload["url"].startswith(e.url),
+        )
+        if exp is not None:
+            captured = build_captured_entries(
+                allowed_rules,
+                cookies=exp.cookies,
+                local_storage=exp.local_storage,
+                indexed_db=exp.indexed_db,
+                captured_keys=exp.captured_keys,
+            )
+            final_url = exp.final_url or completion_prefix or req_payload["url"]
+            resp_payload: dict[str, Any] = {
+                "final_url": final_url,
+                "captured_keys": captured,
+            }
+            if not self.recorder.record_mode and self.recorder.has_replay_expectations(
+                scope
+            ):
+                self.recorder.match_and_consume_replay(
+                    "webview_login", req_payload, scope, package_name=self.package_name
+                )
+        elif self.recorder.record_mode:
+            raise AssertionError(
+                f"Unexpected WebView login request for '{req_payload['url']}' in record mode. "
+                "Call moounit.expect_webview_login(cookies={...}, ...) before completing WebView login."
+            )
+        else:
+            replayed = self._replay_or_fail(
+                "webview_login",
+                req_payload,
+                f"Unexpected WebView login request for '{req_payload['url']}'. "
+                "Call moounit.expect_webview_login(cookies={...}, ...) or record expectations first.",
+            )
+            raw_entries = (
+                replayed.get("captured_keys", []) if isinstance(replayed, dict) else []
+            )
+            final_url = (
+                replayed.get("final_url", completion_prefix or req_payload["url"])
+                if isinstance(replayed, dict)
+                else (completion_prefix or req_payload["url"])
+            )
+            resp_payload = {
+                "final_url": final_url,
+                "captured_keys": build_captured_entries(
+                    allowed_rules, captured_keys=raw_entries
+                ),
+            }
+
+        self.recorder.record_call("webview_login", req_payload, resp_payload, scope)
+        return resp_payload
+
     def clear_local_expectations(self):
         self.accounts.clear()
         self._last_http_result = None
         self.local_expectations.clear()
+        self.local_webview_expectations.clear()
 
     def verify_and_clear_local_expectations(self):
         if self.recorder.record_mode:
@@ -122,13 +234,19 @@ class ExpectationManager(GeneratedMoounitExpectationClient):
             return
 
         unused = [e for e in self.local_expectations if e.times > 0]
+        unused_webview = [e for e in self.local_webview_expectations if e.times > 0]
         self.clear_local_expectations()
         if unused:
             raise AssertionError(f"Unused command expectations: {unused}")
+        if unused_webview:
+            raise AssertionError(
+                f"Unused WebView login expectations: {unused_webview}"
+            )
 
     def clear_session_expectations(self):
         self._last_http_result = None
         self.session_expectations.clear()
+        self.session_webview_expectations.clear()
 
     def verify_and_clear_session_expectations(self):
         if self.recorder.record_mode:
@@ -136,9 +254,14 @@ class ExpectationManager(GeneratedMoounitExpectationClient):
             return
 
         unused = [e for e in self.session_expectations if e.times > 0]
+        unused_webview = [e for e in self.session_webview_expectations if e.times > 0]
         self.clear_session_expectations()
         if unused:
             raise AssertionError(f"Unused session command expectations: {unused}")
+        if unused_webview:
+            raise AssertionError(
+                f"Unused session WebView login expectations: {unused_webview}"
+            )
 
     def _get_value(self, val: T | Callable[[], T]) -> T:
         if callable(val):

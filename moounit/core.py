@@ -9,7 +9,7 @@ import uuid
 import zipfile
 import warnings
 from collections.abc import Callable
-from typing import TypeVar
+from typing import Any, TypeVar
 
 from google.protobuf.message import Message
 import extism
@@ -29,6 +29,8 @@ from core.types.protos.extensions_pb2 import (
     ExtensionProviderScope,
     MainCommand,
     MainCommandResponse,
+    OauthCallbackRequest,
+    PerformAccountLoginRequest,
 )
 
 from moounit.expectations import ExpectationManager, current_scope
@@ -45,6 +47,12 @@ from moounit.recorder import Recorder
 from moounit.sanitize import (
     sanitize_extension_command,
     sanitize_extension_response,
+)
+from moounit.webview import (
+    entries_to_proto_captured_keys,
+    has_webview_config,
+    resolve_allowed_webview_rules,
+    validate_captured_keys_against_manifest,
 )
 
 EVENT_TO_PROVIDER_SCOPE: dict[str, int] = {
@@ -377,6 +385,13 @@ class Moounit(GeneratedMoounitGuestClient):
                     "The extension must register an account before login can be called."
                 )
 
+        if event == "oauth_callback" and hasattr(self, "manifest"):
+            captured_keys = getattr(command.oauth_callback, "captured_keys", None)
+            if captured_keys:
+                validate_captured_keys_against_manifest(
+                    self.manifest, list(captured_keys)
+                )
+
         sanitize_extension_command(command, self.package_name)
         data = command.SerializeToString()
         lock = getattr(self, "_plugin_lock", None)
@@ -388,6 +403,16 @@ class Moounit(GeneratedMoounitGuestClient):
         self._check_host_exception()
         res_obj = ExtensionCommandResponse.FromString(resp)
         sanitize_extension_response(res_obj, self.package_name)
+        if (
+            event == "perform_account_login"
+            and hasattr(self, "manifest")
+            and has_webview_config(res_obj.perform_account_login)
+        ):
+            resolve_allowed_webview_rules(
+                self.manifest,
+                res_obj.perform_account_login.url,
+                res_obj.perform_account_login.webview,
+            )
         return res_obj
 
     def _on_ws_event(self, req) -> None:
@@ -454,6 +479,51 @@ class Moounit(GeneratedMoounitGuestClient):
         times: int = 1,
     ) -> None:
         self.manager.expect_command(command, response, times=times)
+
+    def expect_webview_login(
+        self,
+        *,
+        cookies: dict[str | tuple[str, str], str] | None = None,
+        local_storage: dict[str | tuple[str, str], str] | None = None,
+        indexed_db: list[dict[str, str]] | None = None,
+        captured_keys: list[Any] | None = None,
+        final_url: str | None = None,
+        url: str | None = None,
+        times: int = 1,
+    ) -> None:
+        """Registers manual WebView cookie/storage expectations for record or replay mode."""
+        self.manager.expect_webview_login(
+            cookies=cookies,
+            local_storage=local_storage,
+            indexed_db=indexed_db,
+            captured_keys=captured_keys,
+            final_url=final_url,
+            url=url,
+            times=times,
+        )
+
+    def complete_webview_login(self, login_response: Any) -> Any:
+        """Resolves a WebView login response from manual/recorded expectations and calls oauth_callback."""
+        if not has_webview_config(login_response):
+            raise AssertionError(
+                "PerformAccountLoginResponse did not request a WebView login flow."
+            )
+        result = self.manager.resolve_webview_login(
+            login_response.url, login_response.webview, self.manifest
+        )
+        req_kwargs: dict[str, Any] = {"callback_uri": result["final_url"]}
+        if "captured_keys" in OauthCallbackRequest.DESCRIPTOR.fields_by_name:
+            req_kwargs["captured_keys"] = entries_to_proto_captured_keys(
+                result["captured_keys"]
+            )
+        return self.oauth_callback(OauthCallbackRequest(**req_kwargs))
+
+    def login_with_webview(self, account_id: str = "") -> Any:
+        """Runs perform_account_login(login_status=True) and completes the WebView callback."""
+        response = self.perform_account_login(
+            PerformAccountLoginRequest(account_id=account_id, login_status=True)
+        )
+        return self.complete_webview_login(response)
 
     def replay_ignore(
         self,

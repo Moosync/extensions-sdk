@@ -1,6 +1,7 @@
 from moounit.core import Moounit
 from moounit.matcher import ReplayIgnoreBuilder
 from moounit.models import ReplayIgnoreRule, Scope
+from moounit.webview import WebviewLoginExpectation
 from moounit.pytest_plugin import (
     moounit,
     moounit_recorder,
@@ -14,6 +15,7 @@ __all__ = [
     "ReplayIgnoreBuilder",
     "ReplayIgnoreRule",
     "Scope",
+    "WebviewLoginExpectation",
     "moounit",
     "moounit_session",
     "moounit_recorder",

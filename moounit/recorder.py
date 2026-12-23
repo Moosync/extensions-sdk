@@ -436,6 +436,14 @@ class Recorder:
                 ignored_fields=ignore_rules,
                 root_call=call_type,
             )
+        elif call_type == "webview_login":
+            if saved_req == request_obj:
+                matched = True
+            else:
+                err = (
+                    f"Recorded webview_login request {saved_req} did not match "
+                    f"incoming request {request_obj}."
+                )
 
         if matched:
             calls_list.pop(0)

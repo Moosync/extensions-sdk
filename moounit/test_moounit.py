@@ -1586,3 +1586,350 @@ def test_real_process_manager_pushes_events(tmp_path):
     assert stdout == b"out_msg\n"
     assert stderr == b"err_msg\n"
     assert exits == [7]
+
+
+def _make_stub_manifest(webview_keys):
+    from types import SimpleNamespace
+
+    return SimpleNamespace(
+        package_name="app.test.webview",
+        display_name="WebView Test",
+        permissions=SimpleNamespace(webview_keys=webview_keys),
+    )
+
+
+def _make_stub_webview_config(keys=None, completion_url_prefix=None):
+    from types import SimpleNamespace
+
+    return SimpleNamespace(
+        keys=keys or [],
+        completion_url_prefix=completion_url_prefix,
+    )
+
+
+def test_webview_login_record_and_replay_roundtrip(tmp_path):
+    from types import SimpleNamespace
+
+    manifest = _make_stub_manifest(
+        [
+            SimpleNamespace(
+                storage="cookie",
+                origin="https://music.example.com",
+                key="session",
+                database=None,
+                store=None,
+                justification="Session cookie",
+            ),
+            SimpleNamespace(
+                storage="local_storage",
+                origin="https://music.example.com",
+                key="token",
+                database=None,
+                store=None,
+                justification="Auth token",
+            ),
+            SimpleNamespace(
+                storage="indexed_db",
+                origin="https://music.example.com",
+                key="k1",
+                database="auth_db",
+                store="sessions",
+                justification="Session record",
+            ),
+        ]
+    )
+    config = _make_stub_webview_config()
+    expectations_path = tmp_path / "webview_expectations.json"
+
+    recorder = Recorder(record_mode=True, expectations_file=str(expectations_path))
+    recorder.set_current_test("test_webview_login")
+    manager = ExpectationManager(recorder=recorder)
+    token = current_scope.set(Scope.LOCAL)
+    try:
+        manager.expect_webview_login(
+            cookies={"session": "tok123", "undeclared_cookie": "drop_me"},
+            local_storage={"token": "ls_val"},
+            indexed_db=[
+                {
+                    "database": "auth_db",
+                    "store": "sessions",
+                    "key": "k1",
+                    "value": "v1",
+                }
+            ],
+            final_url="https://music.example.com/done",
+        )
+        recorded = manager.resolve_webview_login(
+            "https://music.example.com/login", config, manifest
+        )
+        assert recorded["final_url"] == "https://music.example.com/done"
+        assert recorded["captured_keys"] == [
+            {
+                "storage": "cookie",
+                "origin": "https://music.example.com",
+                "key": "session",
+                "value": "tok123",
+            },
+            {
+                "storage": "local_storage",
+                "origin": "https://music.example.com",
+                "key": "token",
+                "value": "ls_val",
+            },
+            {
+                "storage": "indexed_db",
+                "origin": "https://music.example.com",
+                "key": "k1",
+                "database": "auth_db",
+                "store": "sessions",
+                "value": "v1",
+            },
+        ]
+    finally:
+        current_scope.reset(token)
+        recorder.clear_current_test()
+    recorder.save_recorded_expectations()
+
+    replay_recorder = Recorder(
+        record_mode=False, expectations_file=str(expectations_path)
+    )
+    replay_recorder.set_current_test("test_webview_login")
+    replay_manager = ExpectationManager(recorder=replay_recorder)
+    token = current_scope.set(Scope.LOCAL)
+    try:
+        replayed = replay_manager.resolve_webview_login(
+            "https://music.example.com/login", config, manifest
+        )
+        assert replayed == recorded
+    finally:
+        current_scope.reset(token)
+        replay_recorder.clear_current_test()
+
+
+def test_webview_login_record_mode_requires_manual_expectation():
+    from types import SimpleNamespace
+
+    manifest = _make_stub_manifest(
+        [
+            SimpleNamespace(
+                storage="cookie",
+                origin="https://music.example.com",
+                key="session",
+                database=None,
+                store=None,
+                justification="Session cookie",
+            )
+        ]
+    )
+    recorder = Recorder(record_mode=True)
+    recorder.set_current_test("test_missing_expectation")
+    manager = ExpectationManager(recorder=recorder)
+    token = current_scope.set(Scope.LOCAL)
+    try:
+        with pytest.raises(AssertionError, match="expect_webview_login"):
+            manager.resolve_webview_login(
+                "https://music.example.com/login",
+                _make_stub_webview_config(),
+                manifest,
+            )
+    finally:
+        current_scope.reset(token)
+        recorder.clear_current_test()
+
+
+def test_webview_login_validates_manifest_and_selectors():
+    from types import SimpleNamespace
+    from moounit.webview import build_captured_entries, resolve_allowed_webview_rules
+
+    base_manifest = _make_stub_manifest(
+        [
+            SimpleNamespace(
+                storage="cookie",
+                origin="https://a.example.com",
+                key="sid",
+                database=None,
+                store=None,
+                justification="Site A",
+            ),
+            SimpleNamespace(
+                storage="cookie",
+                origin="https://b.example.com",
+                key="sid",
+                database=None,
+                store=None,
+                justification="Site B",
+            ),
+        ]
+    )
+
+    with pytest.raises(ValueError, match="not declared"):
+        resolve_allowed_webview_rules(
+            base_manifest,
+            "https://a.example.com/login",
+            _make_stub_webview_config(
+                keys=[
+                    SimpleNamespace(
+                        storage="cookie",
+                        origin="https://a.example.com",
+                        key="missing",
+                        database=None,
+                        store=None,
+                    )
+                ]
+            ),
+        )
+
+    no_justification_manifest = _make_stub_manifest(
+        [
+            SimpleNamespace(
+                storage="cookie",
+                origin="https://a.example.com",
+                key="sid",
+                database=None,
+                store=None,
+                justification="   ",
+            )
+        ]
+    )
+    with pytest.raises(ValueError, match="justification"):
+        resolve_allowed_webview_rules(
+            no_justification_manifest,
+            "https://a.example.com/login",
+            _make_stub_webview_config(),
+        )
+
+    for bad_origin in ("https://*.example.com", "http://example.com"):
+        bad_manifest = _make_stub_manifest(
+            [
+                SimpleNamespace(
+                    storage="cookie",
+                    origin=bad_origin,
+                    key="sid",
+                    database=None,
+                    store=None,
+                    justification="Auth",
+                )
+            ]
+        )
+        with pytest.raises(ValueError):
+            resolve_allowed_webview_rules(
+                bad_manifest,
+                "https://a.example.com/login",
+                _make_stub_webview_config(),
+            )
+
+    bad_idb_manifest = _make_stub_manifest(
+        [
+            SimpleNamespace(
+                storage="indexed_db",
+                origin="https://a.example.com",
+                key="k",
+                database="db",
+                store="",
+                justification="Auth",
+            )
+        ]
+    )
+    with pytest.raises(ValueError, match="database.*store"):
+        resolve_allowed_webview_rules(
+            bad_idb_manifest,
+            "https://a.example.com/login",
+            _make_stub_webview_config(),
+        )
+
+    allowed = resolve_allowed_webview_rules(
+        base_manifest, "https://a.example.com/login", _make_stub_webview_config()
+    )
+    with pytest.raises(ValueError, match="Ambiguous"):
+        build_captured_entries(allowed, cookies={"sid": "val"})
+
+    disambiguated = build_captured_entries(
+        allowed, cookies={("https://b.example.com", "sid"): "val_b"}
+    )
+    assert disambiguated == [
+        {
+            "storage": "cookie",
+            "origin": "https://b.example.com",
+            "key": "sid",
+            "value": "val_b",
+        }
+    ]
+
+
+def test_webview_login_unused_expectation_verified_in_replay_only():
+    replay_manager = ExpectationManager(recorder=Recorder(record_mode=False))
+    token = current_scope.set(Scope.LOCAL)
+    try:
+        replay_manager.expect_webview_login(cookies={"session": "tok"})
+        with pytest.raises(AssertionError, match="Unused WebView login expectations"):
+            replay_manager.verify_and_clear_local_expectations()
+    finally:
+        current_scope.reset(token)
+
+    record_manager = ExpectationManager(recorder=Recorder(record_mode=True))
+    token = current_scope.set(Scope.LOCAL)
+    try:
+        record_manager.expect_webview_login(cookies={"session": "tok"})
+        record_manager.verify_and_clear_local_expectations()
+    finally:
+        current_scope.reset(token)
+
+
+def test_complete_webview_login_forwards_to_oauth_callback():
+    from types import SimpleNamespace
+
+    manifest = _make_stub_manifest(
+        [
+            SimpleNamespace(
+                storage="cookie",
+                origin="https://music.example.com",
+                key="session",
+                database=None,
+                store=None,
+                justification="Session cookie",
+            )
+        ]
+    )
+    recorder = Recorder(record_mode=True)
+    recorder.set_current_test("test_complete_webview_login")
+    instance = object.__new__(Moounit)
+    instance.manifest = manifest
+    instance.recorder = recorder
+    instance.manager = ExpectationManager(recorder=recorder, moounit=instance)
+    captured_requests = []
+    instance.oauth_callback = lambda req: (captured_requests.append(req) or "ok")
+
+    login_response = SimpleNamespace(
+        url="https://music.example.com/login",
+        webview=_make_stub_webview_config(
+            completion_url_prefix="https://music.example.com/callback"
+        ),
+    )
+
+    token = current_scope.set(Scope.LOCAL)
+    try:
+        instance.expect_webview_login(
+            cookies={"session": "abc", "ignored": "xyz"},
+            final_url="https://music.example.com/callback?ok=1",
+        )
+        result = instance.complete_webview_login(login_response)
+    finally:
+        current_scope.reset(token)
+        recorder.clear_current_test()
+
+    assert result == "ok"
+    assert len(captured_requests) == 1
+    assert (
+        captured_requests[0].callback_uri == "https://music.example.com/callback?ok=1"
+    )
+    recorded_calls = recorder.recorded_test_calls["test_complete_webview_login"]
+    assert len(recorded_calls) == 1
+    assert recorded_calls[0]["type"] == "webview_login"
+    assert recorded_calls[0]["response"]["captured_keys"] == [
+        {
+            "storage": "cookie",
+            "origin": "https://music.example.com",
+            "key": "session",
+            "value": "abc",
+        }
+    ]

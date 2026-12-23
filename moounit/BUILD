@@ -25,6 +25,7 @@ py_library(
         "pytest_plugin.py",
         "recorder.py",
         "sanitize.py",
+        "webview.py",
     ],
     imports = ["moounit"],
     visibility = ["//visibility:public"],
