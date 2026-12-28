@@ -3,7 +3,7 @@ title: Native Binaries, Hashes & Child Processes
 description: Ship or hash native helper binaries, spawn permitted child processes from your extension, and automate hash updates in CI.
 ---
 
-import { Tabs, TabItem } from "@astrojs/starlight/components";
+import { Aside, Tabs, TabItem } from "@astrojs/starlight/components";
 
 Extensions that need a native helper daemon or audio decoder (such as a standalone media helper or a custom shared-memory audio sink) cannot execute arbitrary binaries on the user's machine. Moosync verifies cryptographic hashes at two stages: every file inside `.msxt` must match `build.file_hashes` on install, and every executable spawned via `spawn_process` must match a SHA-256, SHA-512, or MD5 digest declared under `binaries` in `manifest.pb`.
 
@@ -144,6 +144,9 @@ Once your binary is listed in `binaries` and its directory is mapped in `allowed
         ```
       </TabItem>
     </Tabs>
+    <Aside type="caution" title="Keep ChildProcess Handles Alive">
+      In Rust, `ChildProcess` implements `Drop` to remove its callbacks and kill the host process automatically if it has not already exited or been killed. If you spawn a background daemon inside a function and let the `ChildProcess` go out of scope, it will terminate immediately. Store long-lived handles in a `static` or extension struct field so they stay alive until you explicitly call `kill()`.
+    </Aside>
   </TabItem>
 
   <TabItem label="Go">
@@ -408,10 +411,6 @@ Once your binary is listed in `binaries` and its directory is mapped in `allowed
     </Tabs>
   </TabItem>
 </Tabs>
-
-:::caution[Keep Rust `ChildProcess` Handles Alive]
-In Rust, `ChildProcess` implements `Drop` to remove its callbacks and kill the host process automatically if it has not already exited or been killed. If you spawn a background daemon inside a function and let the `ChildProcess` go out of scope, it will terminate immediately. Store long-lived handles in a `static` or extension struct field so they stay alive until you explicitly call `kill()`.
-:::
 
 ## Automate Upstream Hash Updates in CI
 

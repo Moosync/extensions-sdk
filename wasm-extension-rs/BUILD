@@ -12,6 +12,7 @@ generate_extension_sdk(
 rust_doc(
     name = "doc",
     crate = ":wasm_extension_rs",
+    html_in_header = "rustdoc-theme.html",
     visibility = ["//docs:__pkg__"],
 )
 

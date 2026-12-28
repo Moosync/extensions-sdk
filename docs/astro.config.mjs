@@ -30,11 +30,40 @@ function rehypeHighlightProviderScopes() {
   return (tree) => walk(tree);
 }
 
+function rehypeWrapTables() {
+  function isWrapped(node) {
+    if (!node || node.type !== "element") return false;
+    const classes = node.properties?.className;
+    if (Array.isArray(classes)) return classes.includes("moosync-table-wrap");
+    if (typeof classes === "string") return classes.split(/\s+/).includes("moosync-table-wrap");
+    return false;
+  }
+
+  function walk(node) {
+    if (!node || !Array.isArray(node.children) || isWrapped(node)) return;
+    for (let i = 0; i < node.children.length; i++) {
+      const child = node.children[i];
+      if (child && child.type === "element" && child.tagName === "table") {
+        node.children[i] = {
+          type: "element",
+          tagName: "div",
+          properties: { className: ["moosync-table-wrap"] },
+          children: [child],
+        };
+      } else {
+        walk(child);
+      }
+    }
+  }
+  return (tree) => walk(tree);
+}
+
 export default defineConfig({
+  site: "https://docs.moosync.app",
   base,
   cacheDir,
   markdown: {
-    rehypePlugins: [rehypeHighlightProviderScopes],
+    rehypePlugins: [rehypeHighlightProviderScopes, rehypeWrapTables],
   },
   vite: {
     cacheDir: process.env.VITE_CACHE_DIR || "/tmp/moosync-vite-cache",
@@ -90,6 +119,7 @@ export default defineConfig({
             { slug: "how-to/extension-repository" },
             { slug: "how-to/binaries-and-hashes" },
             { slug: "how-to/multi-platform" },
+            { slug: "how-to/troubleshooting" },
           ],
         },
         {

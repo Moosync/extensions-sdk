@@ -66,5 +66,6 @@ pdoc_dir(
         "//protos:themes_py_proto",
         "//protos:ui_py_proto",
     ],
+    templates = glob(["pdoc_templates/*"]),
     visibility = ["//docs:__pkg__"],
 )

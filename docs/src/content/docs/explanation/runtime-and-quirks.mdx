@@ -4,6 +4,7 @@ description: Understand how Moosync isolates, schedules, namespaces, and recover
 ---
 
 import { Tabs, TabItem } from "@astrojs/starlight/components";
+import Mermaid from "../../../components/Mermaid.astro";
 
 Moosync runs extensions inside an Extism (Wasmtime) WebAssembly runtime on both desktop and Android. Understanding how the host schedules calls, rewrites entity IDs, recovers from WebAssembly traps, and adapts each language toolchain will help you avoid subtle runtime surprises.
 
@@ -15,6 +16,36 @@ WebAssembly instances in Moosync execute on a single thread without background t
 - Always finish or `await` asynchronous work before returning from the active callback.
 - For external push activity (such as WebSocket messages, child process stdout/exit events, or user setting edits), register handlers through the SDK's `WebSocketClient`, `ChildProcess`, or `preference_changed` hooks so Moosync drives your module whenever new events arrive.
 
+<Mermaid
+  title="Host <-> WASI Sandbox IPC & Permission Gates"
+  chart={`flowchart LR
+    Ext["WASM Extension (single thread)"]
+    IPC["Protobuf RPC Boundary"]
+    subgraph Gates["Manifest Permission Gates"]
+      G1["scopes (events & APIs)"]
+      G2["allowed_hosts (HTTP & WebSocket)"]
+      G3["allowed_paths (files, sockets & args)"]
+      G4["binaries (SHA-256 before spawn)"]
+      G5["webview_keys (exact origins & keys)"]
+    end
+    Host["Moosync Host Services"]
+
+    Ext -->|"handle_extension_command / host calls"| IPC
+    IPC --> G1
+    IPC --> G2
+    IPC --> G3
+    IPC --> G4
+    IPC --> G5
+    G1 --> Host
+    G2 --> Host
+    G3 --> Host
+    G4 --> Host
+    G5 --> Host
+    Host -->|"events, responses & prefixed IDs"| IPC
+    IPC --> Ext
+  `}
+/>
+
 ## Startup Concurrency and Trap Recovery
 
 When launching multiple extensions at startup, Moosync caps concurrent WebAssembly compilations at **5** and invokes each extension's `entry()` export on a background thread. Keep `entry()` fast (register preferences, check cached tokens, and register handlers) rather than running heavy network syncs synchronously during startup.
@@ -24,6 +55,21 @@ If an extension hits an unrecoverable WebAssembly trap (exit code `134` without 
 1. Moosync drops the faulted plugin instance and terminates every child process, local socket, and WebSocket owned by that instance.
 2. It instantiates a fresh plugin from the pre-compiled module and calls `entry()` again so the next request can recover transparently.
 3. If an extension traps **5 times consecutively**, Moosync places it in a **30-second recovery cooldown** and rejects incoming commands until the cooldown expires.
+
+<Mermaid
+  title="Extension Startup & Trap Recovery Lifecycle"
+  chart={`flowchart TD
+    Start["Startup queue (max 5 concurrent compiles)"] --> Compile["Compile .wasm module"]
+    Compile --> Inst["Instantiate plugin & call entry()"]
+    Inst --> Loop["Wait for & run handle_extension_command(...)"]
+    Loop -->|"normal return"| Loop
+    Loop -->|"exit 134 trap (not host-cancelled)"| Cleanup["Drop instance, kill child processes & close sockets"]
+    Cleanup --> Count{"Consecutive traps < 5?"}
+    Count -->|"yes"| Inst
+    Count -->|"no (= 5)"| Cooldown["30-second recovery cooldown (reject commands)"]
+    Cooldown --> Inst
+  `}
+/>
 
 Return structured errors from your handlers instead of panicking, and persist important state in host preferences, keyring storage, or the host cache rather than relying solely on in-memory globals.
 

@@ -4,6 +4,7 @@ description: Register extension accounts, implement OAuth with moosync:// deep l
 ---
 
 import { Tabs, TabItem } from "@astrojs/starlight/components";
+import Mermaid from "../../../components/Mermaid.astro";
 
 Extensions that connect to a user's music library, streaming account, or self-hosted server can expose one or more sign-in entries inside Moosync's **Accounts** view. This guide explains how to register accounts with `set_account`, choose among Moosync's four authentication flows, wire up `moosync://` deep linking, capture cookies or browser storage in an embedded WebView, and display Markdown instructions before or after sign-in.
 
@@ -233,11 +234,52 @@ You can register more than one account from the same extension by calling `set_a
 When a user clicks **Login**, Moosync calls `perform_account_login` and inspects the returned `PerformAccountLoginResponse` to pick a login UI. The host evaluates these fields in strict precedence order from top to bottom:
 
 | Precedence | Fields Returned | Flow Selected | Host Behavior |
-| :--- | :--- | :--- | :--- |
+| :---: | :--- | :--- | :--- |
 | 1 | `webview` is set | **Embedded WebView Login** | Shows a consent dialog listing the keys to capture, opens an embedded WebView at `url`, then calls `oauth_callback` with `captured_keys` and `callback_uri`. |
 | 2 | `extra_content` is non-empty (no `webview`) | **Pre-Login Extra Content Modal** | Renders your Markdown directly in a modal instead of opening a browser. Ideal for settings-based API key or password logins and missing-credentials guidance. |
 | 3 | `url` and `device_code` are set | **Device Code / Quick Connect Login** | Opens `url` in the system browser if non-empty, shows a **Device Login** modal with the copyable `device_code`, and calls `oauth_callback` when the user confirms. |
 | 4 | `url` only | **External Browser OAuth** | Opens `url` in the system browser and waits for a `moosync://<host>` deep link or pasted callback code, then calls `oauth_callback`. |
+
+<Mermaid
+  title="Account Login, OAuth Deep Link & WebView Flow"
+  chart={`sequenceDiagram
+    actor User
+    participant Host as Moosync Host
+    participant Ext as WASM Extension
+    participant ExtUI as Browser / WebView
+
+    User->>Host: Click Login on account card
+    Host->>Ext: perform_account_login(account_id, login_status=true)
+    Ext-->>Host: PerformAccountLoginResponse
+
+    alt webview is set (Precedence 1)
+        Host->>User: Show consent dialog with manifest webview_keys
+        User->>Host: Approve capture
+        Host->>ExtUI: Open embedded WebView at url
+        ExtUI-->>Host: Navigate to completion prefix or collect keys
+        Host->>Host: Filter captured values against runtime and manifest rules
+        Host->>Ext: oauth_callback(callback_uri, captured_keys)
+    else extra_content is non-empty (Precedence 2)
+        Host->>User: Render pre-login Markdown modal
+    else url and device_code are set (Precedence 3)
+        Host->>ExtUI: Open url in system browser (if non-empty)
+        Host->>User: Show Device Login modal with copyable device_code
+        User->>Host: Confirm code entered
+        Host->>Ext: oauth_callback(callback_uri)
+    else url only (Precedence 4)
+        Host->>ExtUI: Open url in system browser
+        ExtUI-->>Host: moosync://host?code=... or pasted code
+        Host->>Ext: oauth_callback(callback_uri)
+    end
+
+    Ext->>Host: set_secure(token)
+    Ext->>Host: set_account(logged_in=true, username)
+    Ext-->>Host: OauthCallbackResponse(extra_content)
+    opt post-login extra_content is non-empty
+        Host->>User: Render post-login Markdown modal
+    end
+  `}
+/>
 
 ## External Browser OAuth & Deep Linking (`moosync://`)
 

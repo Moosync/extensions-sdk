@@ -72,16 +72,30 @@
   color: #000000;
 }
 
-/* Tables with Moosync secondary header surface */
-.sl-markdown-content table {
+/* Tables with Moosync secondary header surface and comfortable edge padding */
+.sl-markdown-content .moosync-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  margin: 1.5rem 0;
+  border-radius: 12px;
+  border: 1px solid var(--sl-color-hairline);
+  background: #1b1b1b;
+}
+
+:root[data-theme="light"] .sl-markdown-content .moosync-table-wrap {
+  background: #ffffff;
+}
+
+.sl-markdown-content .moosync-table-wrap table:not(:where(.not-content *)) {
   display: table;
   width: 100%;
+  min-width: 100%;
+  margin: 0;
   font-size: 0.92rem;
-  border-collapse: separate;
-  border-spacing: 0;
-  border-radius: 12px;
-  overflow: hidden;
-  border: 1px solid var(--sl-color-hairline);
+  border: none;
+  border-radius: 0;
+  overflow: visible;
+  border-collapse: collapse;
 }
 
 :root:not([data-theme="light"]) .sl-markdown-content table thead {
@@ -100,9 +114,35 @@
   background: rgba(31, 138, 76, 0.1);
 }
 
-.sl-markdown-content th,
-.sl-markdown-content td {
+.sl-markdown-content :is(th, td):not(:where(.not-content *)) {
+  padding: 0.75rem 1rem;
   vertical-align: top;
+  border-bottom: 1px solid var(--sl-color-hairline-light);
+}
+
+.sl-markdown-content :is(th:first-child, td:first-child):not(:where(.not-content *)) {
+  padding-inline-start: 1.25rem;
+}
+
+.sl-markdown-content :is(th:last-child, td:last-child):not(:where(.not-content *)) {
+  padding-inline-end: 1.25rem;
+}
+
+.sl-markdown-content thead th:not(:where(.not-content *)) {
+  padding-top: 0.85rem;
+  padding-bottom: 0.85rem;
+}
+
+.sl-markdown-content tbody tr:last-child td:not(:where(.not-content *)) {
+  border-bottom: none;
+  padding-bottom: 0.9rem;
+}
+
+.sl-markdown-content td[align="center"],
+.sl-markdown-content td[style*="text-align:center"],
+.sl-markdown-content td[style*="text-align: center"] {
+  text-align: center;
+  vertical-align: middle;
 }
 
 /* Inline PROVIDER_SCOPES.* badge pill in prose and tables */
@@ -179,6 +219,41 @@ starlight-tabs [role="tab"][aria-selected="true"] {
   transform: translateY(-2px);
   border-color: var(--sc-accent, #65cb88);
   box-shadow: 0 10px 26px -14px rgba(0, 0, 0, 0.8);
+}
+
+.card-grid .card:has(.card-stretched-link) {
+  cursor: pointer;
+}
+
+.card-grid .card:has(.card-stretched-link:focus-visible) {
+  outline: 2px solid var(--sc-accent, #65cb88);
+  outline-offset: 2px;
+}
+
+.card-stretched-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  margin-top: 0.75rem;
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--sc-accent, #65cb88);
+  text-decoration: none;
+}
+
+.card-stretched-link::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
+.card-stretched-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.card-stretched-link:focus-visible {
+  outline: none;
 }
 
 .sl-markdown-content .card .icon,

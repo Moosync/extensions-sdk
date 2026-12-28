@@ -79,7 +79,10 @@ js_run_binary(
     name = "astro_build",
     srcs = glob([
         "src/**/*",
-    ]) + [
+    ]) + glob(
+        ["public/**/*"],
+        allow_empty = True,
+    ) + [
         "astro.config.mjs",
         "package.json",
         "tsconfig.json",

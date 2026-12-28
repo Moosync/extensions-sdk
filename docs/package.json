@@ -9,7 +9,8 @@
   },
   "dependencies": {
     "@astrojs/starlight": "^0.37.7",
-    "astro": "^5.16.0"
+    "astro": "^5.16.0",
+    "mermaid": "^13.0.0"
   },
   "pnpm": {
     "onlyBuiltDependencies": [

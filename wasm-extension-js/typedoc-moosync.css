@@ -1,0 +1,190 @@
+/* Moosync palette for TypeDoc */
+
+:root {
+  --dark-color-background: #212121;
+  --dark-color-background-secondary: #151515;
+  --dark-color-background-warning: #fb923c;
+  --dark-color-warning-text: #000000;
+  --dark-color-icon-background: #282828;
+  --dark-color-accent: #333333;
+  --dark-color-active-menu-item: #282828;
+  --dark-color-text: #e5e5e5;
+  --dark-color-text-aside: #9a9a9a;
+  --dark-color-link: #65cb88;
+  --dark-code-background: #151515;
+
+  --dark-color-ts-keyword: #c084fc;
+  --dark-color-ts-project: #fb923c;
+  --dark-color-ts-module: #fb923c;
+  --dark-color-ts-namespace: #fb923c;
+  --dark-color-ts-enum: #facc15;
+  --dark-color-ts-enum-member: #facc15;
+  --dark-color-ts-variable: #93c5fd;
+  --dark-color-ts-function: #65cb88;
+  --dark-color-ts-class: #38bdf8;
+  --dark-color-ts-interface: #7ad699;
+  --dark-color-ts-type-alias: #fb923c;
+  --dark-color-ts-type-parameter: #fb923c;
+
+  --light-color-background: #ffffff;
+  --light-color-background-secondary: #f8fafc;
+  --light-color-background-warning: #fb923c;
+  --light-color-warning-text: #0f172a;
+  --light-color-icon-background: #f1f5f9;
+  --light-color-accent: #e2e8f0;
+  --light-color-active-menu-item: #d6f5e0;
+  --light-color-text: #0f172a;
+  --light-color-text-aside: #475569;
+  --light-color-link: #1f8a4c;
+  --light-code-background: #f8fafc;
+}
+
+/* Default to Moosync dark theme even when OS prefers light (unless user selects Light) */
+:root:not([data-theme="light"]) {
+  --color-background: #212121;
+  --color-background-secondary: #151515;
+  --color-background-warning: #fb923c;
+  --color-warning-text: #000000;
+  --color-icon-background: #282828;
+  --color-accent: #333333;
+  --color-active-menu-item: #282828;
+  --color-text: #e5e5e5;
+  --color-text-aside: #9a9a9a;
+  --color-link: #65cb88;
+  --color-scheme: dark;
+  --code-background: #151515;
+
+  --color-ts-keyword: var(--dark-color-ts-keyword);
+  --color-ts-module: var(--dark-color-ts-module);
+  --color-ts-namespace: var(--dark-color-ts-namespace);
+  --color-ts-enum: var(--dark-color-ts-enum);
+  --color-ts-enum-member: var(--dark-color-ts-enum-member);
+  --color-ts-variable: var(--dark-color-ts-variable);
+  --color-ts-function: var(--dark-color-ts-function);
+  --color-ts-class: var(--dark-color-ts-class);
+  --color-ts-interface: var(--dark-color-ts-interface);
+  --color-ts-constructor: var(--dark-color-ts-class);
+  --color-ts-property: var(--dark-color-ts-variable);
+  --color-ts-method: var(--dark-color-ts-function);
+  --color-ts-call-signature: var(--dark-color-ts-function);
+  --color-ts-index-signature: var(--dark-color-ts-variable);
+  --color-ts-constructor-signature: var(--dark-color-ts-class);
+  --color-ts-parameter: var(--dark-color-ts-variable);
+  --color-ts-type-parameter: var(--dark-color-ts-type-parameter);
+  --color-ts-accessor: var(--dark-color-ts-variable);
+  --color-ts-get-signature: var(--dark-color-ts-variable);
+  --color-ts-set-signature: var(--dark-color-ts-variable);
+  --color-ts-type-alias: var(--dark-color-ts-type-alias);
+  --external-icon: var(--dark-external-icon);
+
+  --hl-0: var(--dark-hl-0);
+  --hl-1: var(--dark-hl-1);
+  --hl-2: var(--dark-hl-2);
+  --hl-3: var(--dark-hl-3);
+  --hl-4: var(--dark-hl-4);
+  --hl-5: var(--dark-hl-5);
+  --hl-6: var(--dark-hl-6);
+  --hl-7: var(--dark-hl-7);
+  --hl-8: var(--dark-hl-8);
+  --hl-9: var(--dark-hl-9);
+  --hl-10: var(--dark-hl-10);
+}
+
+:root[data-theme="light"] {
+  --color-background: #ffffff;
+  --color-background-secondary: #f8fafc;
+  --color-background-warning: #fb923c;
+  --color-warning-text: #0f172a;
+  --color-icon-background: #f1f5f9;
+  --color-accent: #e2e8f0;
+  --color-active-menu-item: #d6f5e0;
+  --color-text: #0f172a;
+  --color-text-aside: #475569;
+  --color-link: #1f8a4c;
+  --color-scheme: light;
+  --code-background: #f8fafc;
+}
+
+.tsd-page-toolbar {
+  background: var(--color-background-secondary);
+  border-bottom: 1px solid var(--color-accent);
+}
+
+.tsd-page-toolbar a {
+  color: var(--color-text);
+}
+
+.tsd-page-toolbar a:hover {
+  color: var(--color-link);
+}
+
+pre,
+.tsd-signature {
+  border-radius: 10px;
+  border: 1px solid var(--color-accent);
+}
+
+:root:not([data-theme="light"]) h1,
+:root:not([data-theme="light"]) h2,
+:root:not([data-theme="light"]) h3,
+:root:not([data-theme="light"]) h4 {
+  color: #ffffff;
+}
+
+:root:not([data-theme="light"]) #tsd-search .field input,
+:root:not([data-theme="light"]) #tsd-search-field {
+  background: #282828;
+  color: #ffffff;
+  border: 1px solid #333333;
+  border-radius: 8px;
+}
+
+:root:not([data-theme="light"]) #tsd-search.has-focus .field input,
+:root:not([data-theme="light"]) #tsd-search-field:focus {
+  border-color: #65cb88;
+  outline: none;
+}
+
+:root:not([data-theme="light"]) #tsd-search .results {
+  background: #151515;
+  border: 1px solid #333333;
+  border-radius: 10px;
+}
+
+:root:not([data-theme="light"]) #tsd-search .results li:hover:not(.no-results),
+:root:not([data-theme="light"]) #tsd-search .results li.current:not(.no-results) {
+  background: #282828;
+}
+
+:root:not([data-theme="light"]) .tsd-page-toolbar .title {
+  color: #65cb88;
+  font-weight: 700;
+}
+
+:root:not([data-theme="light"]) .tsd-index-link {
+  color: #65cb88;
+}
+
+:root:not([data-theme="light"]) .tsd-index-link:hover {
+  color: #b8f0ca;
+}
+
+:root:not([data-theme="light"]) .tsd-navigation a.current {
+  background: #162b1f;
+  color: #65cb88;
+  border-radius: 6px;
+}
+
+a:hover,
+.tsd-navigation a:hover,
+.tsd-navigation a.current {
+  color: var(--color-link);
+}
+
+a.tsd-anchor-icon {
+  color: var(--color-text-aside);
+}
+
+a.tsd-anchor-icon:hover {
+  color: var(--color-link);
+}

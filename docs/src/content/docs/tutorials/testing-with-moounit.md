@@ -170,6 +170,20 @@ bazel test //my_extension:test
 
 When an outgoing request in replay mode does not match `expectations.json`, Moounit prints a colored field-by-field diff showing the exact URL, header, or body difference along with a suggested `replay_ignore` rule.
 
+```diff title="Replay mismatch output"
+Field mismatch at 'batch_http_request.requests[0].url' (unified diff):
+--- expected
++++ actual
+@@ -1 +1 @@
+-https://api.example.com/search?q=bohemian&timestamp=1700000000
++https://api.example.com/search?q=bohemian&timestamp=1700000412
+Tip: If 'batch_http_request.requests[0].url' contains dynamic data (e.g. timestamp, random token), you can ignore it in your test using replay_ignore:
+    moounit.replay_ignore(
+        request=BatchHttpRequest(...),
+        ignore_fields=["batch_http_request.requests[0].url"],
+    )
+```
+
 ## Filter Out Dynamic Timestamps, Nonces, and Query Params
 
 APIs often include current timestamps, random salts, or visitor tokens inside URLs or JSON bodies. Use `replay_ignore` with a `regex` so Moounit strips only the volatile substring while still verifying the rest of the URL or body:

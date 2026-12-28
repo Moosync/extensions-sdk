@@ -32,7 +32,7 @@ jobs:
 
       - name: Build Documentation Site
         run: |
-          bazel build --action_env=ASTRO_BASE=/extensions-sdk //docs:site
+          bazel build --action_env=ASTRO_BASE=/ //docs:site
 
       - name: Prepare Site Directory
         run: |

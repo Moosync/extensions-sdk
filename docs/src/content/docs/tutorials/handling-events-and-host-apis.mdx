@@ -957,7 +957,7 @@ Notification events fire asynchronously whenever playback, library contents, or 
   </TabItem>
 </Tabs>
 
-## Custom Audio Player Engine (`PLAYER_PROVIDER`)
+## Custom Audio Player Engine
 
 Declaring `PROVIDER_SCOPES.PLAYER_PROVIDER` lets your extension handle song playback itself instead of relying on Moosync's built-in audio player. Before loading a track, Moosync queries `can_play` and delegates playback commands (`player_load_track`, `player_play`, `player_pause`, `player_stop`, `player_seek`, `player_set_volume`, `player_set_audio_config`, and `player_queue_next_track`) to your extension while receiving playback state and progress updates back through `notify_player_event`.
 

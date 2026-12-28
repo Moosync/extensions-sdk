@@ -8,6 +8,7 @@ typedoc_bin.typedoc(
     name = "doc",
     srcs = glob(["src/**/*.ts"]) + [
         "tsconfig.json",
+        "typedoc-moosync.css",
         ":generate_ts_protos",
         ":node_modules/@bufbuild/protobuf",
         ":node_modules/@extism/js-pdk",
@@ -22,6 +23,10 @@ typedoc_bin.typedoc(
         "wasm-extension-js/doc",
         "--tsconfig",
         "wasm-extension-js/tsconfig.json",
+        "--customCss",
+        "wasm-extension-js/typedoc-moosync.css",
+        "--name",
+        "Moosync TypeScript SDK",
     ],
     out_dirs = ["doc"],
     visibility = ["//docs:__pkg__"],

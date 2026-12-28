@@ -1,0 +1,161 @@
+<script>
+  (function () {
+    try {
+      var saved = localStorage.getItem("starlight-theme");
+      var theme = saved === "light" ? "light" : "dark";
+      document.documentElement.dataset.theme = theme;
+      if (window.rustdocVars && typeof window.rustdocVars === "object") {
+        window.rustdocVars.theme = theme;
+      }
+    } catch (_err) {
+      document.documentElement.dataset.theme = "dark";
+    }
+
+    document.addEventListener("DOMContentLoaded", function () {
+      var sidebar = document.querySelector("nav.sidebar");
+      if (!sidebar || sidebar.querySelector(".moosync-back-link")) return;
+
+      var meta = document.querySelector('meta[name="rustdoc-vars"]');
+      var rootPath = (meta && meta.getAttribute("data-root-path")) || "../";
+      var link = document.createElement("a");
+      link.className = "moosync-back-link";
+      link.href = rootPath + "../index.html";
+      link.textContent = "\u2190 Back to Docs";
+
+      var crateContainer = sidebar.querySelector(".sidebar-crate");
+      if (crateContainer && crateContainer.parentNode === sidebar) {
+        sidebar.insertBefore(link, crateContainer);
+      } else {
+        sidebar.prepend(link);
+      }
+    });
+  })();
+</script>
+<style>
+  :root[data-theme="dark"],
+  :root:not([data-theme="light"]):not([data-theme="ayu"]) {
+    --main-background-color: #212121;
+    --main-color: #e5e5e5;
+    --settings-input-color: #65cb88;
+    --settings-input-border-color: #333333;
+    --settings-button-color: #000000;
+    --settings-button-border-focus: #65cb88;
+    --sidebar-background-color: #151515;
+    --sidebar-background-color-hover: #282828;
+    --sidebar-border-color: #333333;
+    --sidebar-current-link-background-color: #282828;
+    --sidebar-link-color: #65cb88;
+    --code-block-background-color: #151515;
+    --scrollbar-track-background-color: #151515;
+    --scrollbar-thumb-background-color: #333333;
+    --scrollbar-color: #333333 #151515;
+    --headings-border-bottom-color: #333333;
+    --border-color: #333333;
+    --button-background-color: #282828;
+    --right-side-color: #9a9a9a;
+    --code-attribute-color: #9a9a9a;
+    --toggles-color: #9a9a9a;
+    --table-alt-row-background-color: #1b1b1b;
+    --link-color: #65cb88;
+    --function-link-color: #65cb88;
+    --type-link-color: #38bdf8;
+    --trait-link-color: #c084fc;
+    --mod-link-color: #fb923c;
+    --assoc-item-link-color: #65cb88;
+    --macro-link-color: #7ad699;
+    --keyword-link-color: #fb923c;
+    --attribute-link-color: #fb923c;
+    --search-input-focused-border-color: #65cb88;
+    --search-result-link-focus-background-color: #282828;
+    --search-result-border-color: #333333;
+    --search-color: #e5e5e5;
+    --search-error-code-background-color: #282828;
+    --search-results-alias-color: #ffffff;
+    --search-results-grey-color: #9a9a9a;
+    --search-tab-title-count-color: #9a9a9a;
+    --search-tab-button-selected-background: #212121;
+    --search-tab-button-selected-border-top-color: #65cb88;
+    --search-tab-button-not-selected-background: #151515;
+    --search-tab-button-not-selected-border-top-color: #333333;
+    --stab-background-color: #162b1f;
+    --stab-code-color: #b8f0ca;
+    --target-background-color: #162b1f;
+    --target-border-color: #65cb88;
+    --warning-border-color: #fb923c;
+    --codeblock-link-background: #282828;
+    --src-sidebar-background-selected: #282828;
+    --src-sidebar-background-hover: #212121;
+    --sidebar-resizer-hover: rgba(101, 203, 136, 0.45);
+    --sidebar-resizer-active: #65cb88;
+    --kbd-color: #e5e5e5;
+    --kbd-background: #282828;
+    --kbd-box-shadow-color: #333333;
+    --crate-search-hover-border: #65cb88;
+  }
+
+  :root[data-theme="light"] {
+    --main-background-color: #ffffff;
+    --main-color: #0f172a;
+    --sidebar-background-color: #f8fafc;
+    --sidebar-background-color-hover: #f1f5f9;
+    --sidebar-border-color: #e2e8f0;
+    --sidebar-current-link-background-color: #d6f5e0;
+    --sidebar-link-color: #1f8a4c;
+    --code-block-background-color: #f8fafc;
+    --headings-border-bottom-color: #e2e8f0;
+    --border-color: #e2e8f0;
+    --link-color: #1f8a4c;
+    --function-link-color: #1f8a4c;
+    --assoc-item-link-color: #1f8a4c;
+    --search-input-focused-border-color: #1f8a4c;
+    --search-tab-button-selected-border-top-color: #1f8a4c;
+    --target-background-color: #d6f5e0;
+    --target-border-color: #1f8a4c;
+    --sidebar-resizer-hover: rgba(31, 138, 76, 0.35);
+    --sidebar-resizer-active: #1f8a4c;
+  }
+
+  nav.sidebar {
+    border-right: 1px solid var(--sidebar-border-color);
+  }
+
+  pre,
+  .item-decl,
+  .search-input {
+    border-radius: 10px;
+    border: 1px solid var(--border-color);
+  }
+
+  .moosync-back-link {
+    display: block;
+    margin: 0.75rem 1rem 0.5rem;
+    padding: 0.45rem 0.7rem;
+    border-radius: 8px;
+    border: 1px solid var(--sidebar-border-color);
+    background: var(--sidebar-background-color-hover);
+    color: var(--link-color) !important;
+    font-size: 0.86rem;
+    font-weight: 600;
+    text-decoration: none !important;
+    transition: border-color 0.15s ease, background-color 0.15s ease;
+  }
+
+  .moosync-back-link:hover {
+    border-color: var(--link-color);
+  }
+
+  :root:not([data-theme="light"]):not([data-theme="ayu"]) .search-input {
+    background-color: #282828;
+    color: #ffffff;
+  }
+
+  :root:not([data-theme="light"]):not([data-theme="ayu"]) h1,
+  :root:not([data-theme="light"]):not([data-theme="ayu"]) h2,
+  :root:not([data-theme="light"]):not([data-theme="ayu"]) h3 {
+    color: #ffffff;
+  }
+
+  :root:not([data-theme="light"]):not([data-theme="ayu"]) a:hover {
+    text-decoration-color: #65cb88;
+  }
+</style>

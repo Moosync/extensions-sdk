@@ -28,7 +28,7 @@ cp -rL "{astro_dist}/." "{out_dir}/"
 
 mkdir -p "{out_dir}/rust" "{out_dir}/go" "{out_dir}/js" "{out_dir}/py"
 cp -rL "{rust_doc}/." "{out_dir}/rust/"
-cp -rL "{go_doc}" "{out_dir}/go/index.html"
+cp -rL "{go_doc}/." "{out_dir}/go/"
 cp -rL "{js_doc}/." "{out_dir}/js/"
 cp -rL "{py_doc}/." "{out_dir}/py/"
 chmod -R u+w "{out_dir}"
