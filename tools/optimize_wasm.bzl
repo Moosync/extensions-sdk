@@ -1,17 +1,14 @@
 """
 Bazel rule for optimizing and stripping WebAssembly modules using binaryen's wasm-opt.
+Runs wasm-opt only when opt = True and -c opt (--compilation_mode=opt) is active.
 """
 
 def _optimize_wasm_impl(ctx):
     out = ctx.actions.declare_file(ctx.attr.out_name)
 
-    if not ctx.attr.opt:
-        ctx.actions.run_shell(
-            inputs = [ctx.file.src],
-            outputs = [out],
-            command = "cp '{}' '{}'".format(ctx.file.src.path, out.path),
-            mnemonic = "CopyRawWasm",
-        )
+    should_opt = ctx.attr.opt and ctx.var.get("COMPILATION_MODE") == "opt"
+    if not should_opt:
+        ctx.actions.symlink(output = out, target_file = ctx.file.src)
         return [DefaultInfo(files = depset([out]))]
 
     wasm_opt = None

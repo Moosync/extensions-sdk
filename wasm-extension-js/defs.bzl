@@ -133,6 +133,11 @@ EOF
             visibility = ["//visibility:private"],
         )
 
+        extism_js_opt_flag = select({
+            Label("//tools:compilation_mode_opt"): "" if opt else " --skip-opt",
+            "//conditions:default": " --skip-opt",
+        })
+
         native.genrule(
             name = variant_name + "_raw_wasm",
             srcs = [
@@ -146,10 +151,11 @@ EOF
             FIRST_BIN=$${{BINS%% *}}
             BIN_DIR=$$(dirname $$FIRST_BIN)
             export PATH=$$PATH:$$BIN_DIR
-            $(location {}) $(location {bundle}.js) -i $(location {}) -o $@
-        """.format(
+            $(location {})""".format(
                 Label("@binaryen_tool//:bin_files"),
                 Label("//wasm-extension-js:extism_js_cli"),
+            ) + extism_js_opt_flag + """ $(location {bundle}.js) -i $(location {}) -o $@
+        """.format(
                 Label("//wasm-extension-js:src/plugin.d.ts"),
                 bundle = bundle_name,
             ),

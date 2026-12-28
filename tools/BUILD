@@ -9,6 +9,11 @@ exports_files(
     visibility = ["//visibility:public"],
 )
 
+config_setting(
+    name = "compilation_mode_opt",
+    values = {"compilation_mode": "opt"},
+    visibility = ["//visibility:public"],
+)
 py_binary(
     name = "hash_binary",
     srcs = ["hash_binary.py"],
