@@ -8,6 +8,10 @@ use crate::types::*;
 pub use crate::cache::{get_cache, set_cache, set_cache_with_ttl};
 pub use crate::handler::register_extension;
 pub use crate::platform::get_platform;
+pub use crate::preferences::{
+    delete_preference, delete_secure, from_proto_struct, from_proto_value, get_preference,
+    get_secure, set_preference, set_secure, to_proto_value,
+};
 pub use crate::process::spawn_process;
 pub use crate::response_utils::{duration_to_proto, parse_lrc, proto_to_duration, Extract};
 pub use crate::socket::{open_sock, SocketClient};
@@ -504,7 +508,7 @@ pub fn get_queue(req: GetQueueRequest) -> MoosyncResult<GetQueueResponse> {
     }
 }
 /// Retrieves an extension preference value by key.
-pub fn get_preference(req: GetPreferenceRequest) -> MoosyncResult<GetPreferenceResponse> {
+pub fn host_get_preference(req: GetPreferenceRequest) -> MoosyncResult<GetPreferenceResponse> {
     unsafe {
         let cmd = MainCommand {
             command: Some(main_command::Command::GetPreference(req)),
@@ -524,7 +528,7 @@ pub fn get_preference(req: GetPreferenceRequest) -> MoosyncResult<GetPreferenceR
     }
 }
 /// Stores an extension preference value by key.
-pub fn set_preference(req: SetPreferenceRequest) -> MoosyncResult<SetPreferenceResponse> {
+pub fn host_set_preference(req: SetPreferenceRequest) -> MoosyncResult<SetPreferenceResponse> {
     unsafe {
         let cmd = MainCommand {
             command: Some(main_command::Command::SetPreference(req)),
@@ -544,7 +548,7 @@ pub fn set_preference(req: SetPreferenceRequest) -> MoosyncResult<SetPreferenceR
     }
 }
 /// Retrieves a securely stored credential or secret by key from the host keyring.
-pub fn get_secure(req: GetSecureRequest) -> MoosyncResult<GetSecureResponse> {
+pub fn host_get_secure(req: GetSecureRequest) -> MoosyncResult<GetSecureResponse> {
     unsafe {
         let cmd = MainCommand {
             command: Some(main_command::Command::GetSecure(req)),
@@ -564,7 +568,7 @@ pub fn get_secure(req: GetSecureRequest) -> MoosyncResult<GetSecureResponse> {
     }
 }
 /// Stores a credential or secret securely in the host keyring/vault.
-pub fn set_secure(req: SetSecureRequest) -> MoosyncResult<SetSecureResponse> {
+pub fn host_set_secure(req: SetSecureRequest) -> MoosyncResult<SetSecureResponse> {
     unsafe {
         let cmd = MainCommand {
             command: Some(main_command::Command::SetSecure(req)),

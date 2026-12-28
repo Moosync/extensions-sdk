@@ -18,12 +18,16 @@ alias(
     actual = "@sdk_wasm_crates//:protoc-gen-prost__protoc-gen-prost",
 )
 
-PROST_OPTS = []
+PROST_OPTS = [
+    "type_attribute=.=#[derive(::serde::Serialize)]",
+    "type_attribute=.=#[derive(::serde::Deserialize)]",
+]
 
 rust_library_group(
     name = "prost_runtime_wasi",
     deps = [
         "@sdk_wasm_crates//:prost",
+        "//wasm-extension-rs:serde_dep",
     ],
 )
 

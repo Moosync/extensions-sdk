@@ -338,8 +338,8 @@ func GetQueue(req *extensions.GetQueueRequest) (*extensions.GetQueueResponse, er
 	}
 	return nil, errors.New("Invalid response type from host")
 }
-// GetPreference Retrieves an extension preference value by key.
-func GetPreference(req *extensions.GetPreferenceRequest) (*extensions.GetPreferenceResponse, error) {
+// HostGetPreference Retrieves an extension preference value by key.
+func HostGetPreference(req *extensions.GetPreferenceRequest) (*extensions.GetPreferenceResponse, error) {
 	cmd := &extensions.MainCommand{
 		Command: &extensions.MainCommand_GetPreference{
 			GetPreference: req,
@@ -354,8 +354,8 @@ func GetPreference(req *extensions.GetPreferenceRequest) (*extensions.GetPrefere
 	}
 	return nil, errors.New("Invalid response type from host")
 }
-// SetPreference Stores an extension preference value by key.
-func SetPreference(req *extensions.SetPreferenceRequest) (*extensions.SetPreferenceResponse, error) {
+// HostSetPreference Stores an extension preference value by key.
+func HostSetPreference(req *extensions.SetPreferenceRequest) (*extensions.SetPreferenceResponse, error) {
 	cmd := &extensions.MainCommand{
 		Command: &extensions.MainCommand_SetPreference{
 			SetPreference: req,
@@ -370,8 +370,8 @@ func SetPreference(req *extensions.SetPreferenceRequest) (*extensions.SetPrefere
 	}
 	return nil, errors.New("Invalid response type from host")
 }
-// GetSecure Retrieves a securely stored credential or secret by key from the host keyring.
-func GetSecure(req *extensions.GetSecureRequest) (*extensions.GetSecureResponse, error) {
+// HostGetSecure Retrieves a securely stored credential or secret by key from the host keyring.
+func HostGetSecure(req *extensions.GetSecureRequest) (*extensions.GetSecureResponse, error) {
 	cmd := &extensions.MainCommand{
 		Command: &extensions.MainCommand_GetSecure{
 			GetSecure: req,
@@ -386,8 +386,8 @@ func GetSecure(req *extensions.GetSecureRequest) (*extensions.GetSecureResponse,
 	}
 	return nil, errors.New("Invalid response type from host")
 }
-// SetSecure Stores a credential or secret securely in the host keyring/vault.
-func SetSecure(req *extensions.SetSecureRequest) (*extensions.SetSecureResponse, error) {
+// HostSetSecure Stores a credential or secret securely in the host keyring/vault.
+func HostSetSecure(req *extensions.SetSecureRequest) (*extensions.SetSecureResponse, error) {
 	cmd := &extensions.MainCommand{
 		Command: &extensions.MainCommand_SetSecure{
 			SetSecure: req,

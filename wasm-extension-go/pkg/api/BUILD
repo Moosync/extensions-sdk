@@ -15,6 +15,7 @@ exports_files([
     "generated_api.go",
     "generated_exports.go",
     "platform.go",
+    "preferences.go",
     "process.go",
     "socket.go",
     "websocket.go",
@@ -28,6 +29,7 @@ go_library(
         "generated_api.go",
         "generated_exports.go",
         "platform.go",
+        "preferences.go",
         "process.go",
         "socket.go",
         "websocket.go",
@@ -45,6 +47,7 @@ go_library(
         "@com_github_extism_go_pdk//http:go_default_library",
         "@org_golang_google_protobuf//proto:go_default_library",
         "@org_golang_google_protobuf//types/known/durationpb:go_default_library",
+        "@org_golang_google_protobuf//types/known/structpb:go_default_library",
     ],
 )
 

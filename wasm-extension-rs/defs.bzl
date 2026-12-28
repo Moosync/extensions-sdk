@@ -6,6 +6,51 @@ load("@rules_rust//rust:defs.bzl", "rust_binary")
 load("//:platform_transition.bzl", "build_extension_packages")
 load("//tools:optimize_wasm.bzl", "optimize_wasm")
 
+_SERDE_FLAG = "//wasm-extension-rs:serde_dep"
+_SERDE_JSON_FLAG = "//wasm-extension-rs:serde_json_dep"
+
+def _find_crate_dep(deps, crate_name):
+    if type(deps) != "list":
+        return None
+    prefix = crate_name + "-"
+    for dep in deps:
+        if type(dep) == "string":
+            if dep.endswith(":" + crate_name) or dep.endswith("/" + crate_name):
+                return dep
+            pkg = dep.split("//")[-1].split(":")[0]
+            if pkg.startswith(prefix):
+                return dep
+        elif dep.name == crate_name or dep.name.startswith(prefix) or dep.package.startswith(prefix):
+            return dep
+    return None
+
+def _serde_transition_impl(settings, attr):
+    return {
+        _SERDE_FLAG: str(attr.serde_dep) if attr.serde_dep else settings[_SERDE_FLAG],
+        _SERDE_JSON_FLAG: str(attr.serde_json_dep) if attr.serde_json_dep else settings[_SERDE_JSON_FLAG],
+    }
+
+_serde_transition = transition(
+    implementation = _serde_transition_impl,
+    inputs = [_SERDE_FLAG, _SERDE_JSON_FLAG],
+    outputs = [_SERDE_FLAG, _SERDE_JSON_FLAG],
+)
+
+def _raw_wasm_impl(ctx):
+    out = ctx.outputs.out
+    ctx.actions.symlink(output = out, target_file = ctx.file.src)
+    return [DefaultInfo(files = depset([out]))]
+
+_raw_wasm = rule(
+    implementation = _raw_wasm_impl,
+    attrs = {
+        "src": attr.label(mandatory = True, allow_single_file = True, cfg = _serde_transition),
+        "out": attr.output(mandatory = True),
+        "serde_dep": attr.label(),
+        "serde_json_dep": attr.label(),
+    },
+)
+
 def rust_extension(
         name,
         srcs = None,
@@ -27,10 +72,14 @@ def rust_extension(
         platforms = None,
         os = None,
         arch = None,
+        serde_dep = None,
+        serde_json_dep = None,
         **kwargs):
     """
     Builds a Wasm extension from Rust sources.
     """
+    resolved_serde = serde_dep if serde_dep != None else _find_crate_dep(deps, "serde")
+    resolved_serde_json = serde_json_dep if serde_json_dep != None else _find_crate_dep(deps, "serde_json")
 
     def _compile_wasm(variant_name, variant_srcs):
         rust_binary(
@@ -44,11 +93,12 @@ def rust_extension(
             **kwargs
         )
 
-        native.genrule(
+        _raw_wasm(
             name = variant_name + "_raw_wasm",
-            srcs = [":" + variant_name + "_wasm_bin"],
-            outs = [variant_name + ".raw.wasm"],
-            cmd = "cp $< $@",
+            src = ":" + variant_name + "_wasm_bin",
+            out = variant_name + ".raw.wasm",
+            serde_dep = resolved_serde,
+            serde_json_dep = resolved_serde_json,
             visibility = ["//visibility:private"],
         )
 

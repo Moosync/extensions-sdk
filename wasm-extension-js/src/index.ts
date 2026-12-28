@@ -32,6 +32,17 @@ export type { PlatformInfo } from "./platform";
 export * from "./lrc";
 export * from "./http";
 export { getCache, setCache } from "./cache";
+export {
+  protoValueToJs,
+  protoStructToJs,
+  jsToProtoValue,
+  getPreference,
+  setPreference,
+  deletePreference,
+  getSecure,
+  setSecure,
+  deleteSecure,
+} from "./preferences";
 export * from "./utils";
 export * from "./protos/extension_service_pb";
 export * from "./protos/extensions_pb";
@@ -45,6 +56,17 @@ import * as generatedApi from "./generated_api";
 import type { Extension, ExtensionEventMap } from "./generated_events";
 import { fetch, batchFetch } from "./http";
 import { getCache, setCache } from "./cache";
+import {
+  protoValueToJs,
+  protoStructToJs,
+  jsToProtoValue,
+  getPreference,
+  setPreference,
+  deletePreference,
+  getSecure,
+  setSecure,
+  deleteSecure,
+} from "./preferences";
 import { spawnProcess } from "./process";
 import { openSock } from "./socket";
 import {
@@ -96,6 +118,15 @@ export function callListener(event: string, payload: any): any {
 export type ExtensionApi = typeof generatedApi & {
   getCache: typeof getCache;
   setCache: typeof setCache;
+  protoValueToJs: typeof protoValueToJs;
+  protoStructToJs: typeof protoStructToJs;
+  jsToProtoValue: typeof jsToProtoValue;
+  getPreference: typeof getPreference;
+  setPreference: typeof setPreference;
+  deletePreference: typeof deletePreference;
+  getSecure: typeof getSecure;
+  setSecure: typeof setSecure;
+  deleteSecure: typeof deleteSecure;
   spawnProcess: typeof spawnProcess;
   openSock: typeof openSock;
   on: typeof on;
@@ -111,6 +142,15 @@ export function getApi(): ExtensionApi {
     ...generatedApi,
     getCache,
     setCache,
+    protoValueToJs,
+    protoStructToJs,
+    jsToProtoValue,
+    getPreference,
+    setPreference,
+    deletePreference,
+    getSecure,
+    setSecure,
+    deleteSecure,
     spawnProcess,
     openSock,
     on,

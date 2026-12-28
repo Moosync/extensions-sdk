@@ -60,6 +60,17 @@ from .generated_api import *
 from .generated_dispatcher import *
 from .platform import PlatformInfo, get_platform
 from .cache import get_cache, set_cache
+from .preferences import (
+    delete_preference,
+    delete_secure,
+    get_preference,
+    get_secure,
+    proto_struct_to_dict,
+    proto_value_to_python,
+    python_to_proto_value,
+    set_preference,
+    set_secure,
+)
 from .socket import SocketClient, open_sock
 from .websocket import WebSocketClient, WebSocketManager, WebSocketMessage, WsCloseEvent
 from .lrc import parse_lrc
@@ -118,3 +129,9 @@ def entry():
 
 ExtensionApi.get_platform = staticmethod(get_platform)
 ExtensionApi.open_sock = staticmethod(open_sock)
+ExtensionApi.get_preference = staticmethod(get_preference)
+ExtensionApi.set_preference = staticmethod(set_preference)
+ExtensionApi.delete_preference = staticmethod(delete_preference)
+ExtensionApi.get_secure = staticmethod(get_secure)
+ExtensionApi.set_secure = staticmethod(set_secure)
+ExtensionApi.delete_secure = staticmethod(delete_secure)

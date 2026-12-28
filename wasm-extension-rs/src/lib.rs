@@ -39,6 +39,7 @@ pub mod handler;
 pub mod http;
 pub mod platform;
 pub mod process;
+pub mod preferences;
 pub mod response_utils;
 pub mod socket;
 pub mod websocket;

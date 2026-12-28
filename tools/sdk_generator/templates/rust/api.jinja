@@ -8,6 +8,10 @@ use crate::types::*;
 pub use crate::cache::{get_cache, set_cache, set_cache_with_ttl};
 pub use crate::handler::register_extension;
 pub use crate::platform::get_platform;
+pub use crate::preferences::{
+    delete_preference, delete_secure, from_proto_struct, from_proto_value, get_preference,
+    get_secure, set_preference, set_secure, to_proto_value,
+};
 pub use crate::process::spawn_process;
 pub use crate::response_utils::{duration_to_proto, parse_lrc, proto_to_duration, Extract};
 pub use crate::socket::{open_sock, SocketClient};

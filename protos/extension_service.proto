@@ -89,16 +89,24 @@ service ExtensionHostService {
   rpc GetQueue(GetQueueRequest) returns (GetQueueResponse);
 
   // Retrieves an extension preference value by key.
-  rpc GetPreference(GetPreferenceRequest) returns (GetPreferenceResponse);
+  rpc GetPreference(GetPreferenceRequest) returns (GetPreferenceResponse) {
+    option (has_wrapper) = true;
+  }
 
   // Stores an extension preference value by key.
-  rpc SetPreference(SetPreferenceRequest) returns (SetPreferenceResponse);
+  rpc SetPreference(SetPreferenceRequest) returns (SetPreferenceResponse) {
+    option (has_wrapper) = true;
+  }
 
   // Retrieves a securely stored credential or secret by key from the host keyring.
-  rpc GetSecure(GetSecureRequest) returns (GetSecureResponse);
+  rpc GetSecure(GetSecureRequest) returns (GetSecureResponse) {
+    option (has_wrapper) = true;
+  }
 
   // Stores a credential or secret securely in the host keyring/vault.
-  rpc SetSecure(SetSecureRequest) returns (SetSecureResponse);
+  rpc SetSecure(SetSecureRequest) returns (SetSecureResponse) {
+    option (has_wrapper) = true;
+  }
 
   // Inserts one or more songs into the host music database.
   rpc AddSongs(AddSongsRequest) returns (AddSongsResponse);

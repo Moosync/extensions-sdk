@@ -371,7 +371,7 @@ export async function getQueue(req?: GetQueueRequest): Promise<GetQueueResponse 
 /**
  * Retrieves an extension preference value by key.
  */
-export async function getPreference(req?: GetPreferenceRequest): Promise<GetPreferenceResponse | undefined> {
+export async function hostGetPreference(req?: GetPreferenceRequest): Promise<GetPreferenceResponse | undefined> {
   const response = await sendMainCommand(
     new MainCommand({
       command: {
@@ -389,7 +389,7 @@ export async function getPreference(req?: GetPreferenceRequest): Promise<GetPref
 /**
  * Stores an extension preference value by key.
  */
-export async function setPreference(req?: SetPreferenceRequest): Promise<SetPreferenceResponse | undefined> {
+export async function hostSetPreference(req?: SetPreferenceRequest): Promise<SetPreferenceResponse | undefined> {
   const response = await sendMainCommand(
     new MainCommand({
       command: {
@@ -407,7 +407,7 @@ export async function setPreference(req?: SetPreferenceRequest): Promise<SetPref
 /**
  * Retrieves a securely stored credential or secret by key from the host keyring.
  */
-export async function getSecure(req?: GetSecureRequest): Promise<GetSecureResponse | undefined> {
+export async function hostGetSecure(req?: GetSecureRequest): Promise<GetSecureResponse | undefined> {
   const response = await sendMainCommand(
     new MainCommand({
       command: {
@@ -425,7 +425,7 @@ export async function getSecure(req?: GetSecureRequest): Promise<GetSecureRespon
 /**
  * Stores a credential or secret securely in the host keyring/vault.
  */
-export async function setSecure(req?: SetSecureRequest): Promise<SetSecureResponse | undefined> {
+export async function hostSetSecure(req?: SetSecureRequest): Promise<SetSecureResponse | undefined> {
   const response = await sendMainCommand(
     new MainCommand({
       command: {

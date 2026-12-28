@@ -15,6 +15,18 @@ rust_doc(
     visibility = ["//docs:__pkg__"],
 )
 
+label_flag(
+    name = "serde_dep",
+    build_setting_default = "@sdk_wasm_crates//:serde",
+    visibility = ["//visibility:public"],
+)
+
+label_flag(
+    name = "serde_json_dep",
+    build_setting_default = "@sdk_wasm_crates//:serde_json",
+    visibility = ["//visibility:public"],
+)
+
 rust_library(
     name = "wasm_extension_rs",
     srcs = glob(["src/**/*.rs"]),
@@ -25,6 +37,8 @@ rust_library(
     ],
     visibility = ["//visibility:public"],
     deps = [
+        ":serde_dep",
+        ":serde_json_dep",
         "//protos:extension_service_rs",
         "//protos:extensions_rs",
         "//protos:preferences_rs",
@@ -37,8 +51,6 @@ rust_library(
         "@sdk_wasm_crates//:lazy_static",
         "@sdk_wasm_crates//:prost",
         "@sdk_wasm_crates//:prost-types",
-        "@sdk_wasm_crates//:serde",
-        "@sdk_wasm_crates//:serde_json",
         "@sdk_wasm_crates//:tokio",
         "@sdk_wasm_crates//:tracing",
     ],
