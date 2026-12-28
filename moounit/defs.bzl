@@ -26,10 +26,18 @@ def moounit_test(
         test_args = test_args + ["--extension-path='$(locations %s)'" % extension]
         test_data = test_data + [extension]
 
+    resolved_expectations = expectations_file
     file_matches = native.glob([expectations_file], allow_empty = True) if expectations_file else []
+    if expectations_file and not file_matches and not expectations_file.endswith(".gz"):
+        gz_candidate = expectations_file + ".gz"
+        gz_matches = native.glob([gz_candidate], allow_empty = True)
+        if gz_matches:
+            resolved_expectations = gz_candidate
+            file_matches = gz_matches
+
     if file_matches:
-        test_args = test_args + ["--expectations-file=$(location %s)" % expectations_file]
-        test_data = test_data + [expectations_file]
+        test_args = test_args + ["--expectations-file=$(location %s)" % resolved_expectations]
+        test_data = test_data + [resolved_expectations]
 
     pytest_test(
         name = name,
@@ -51,9 +59,9 @@ def moounit_test(
         "-p",
         "moounit.pytest_plugin",
     ]
-    if expectations_file:
+    if resolved_expectations:
         package_prefix = native.package_name()
-        file_path = package_prefix + "/" + expectations_file if package_prefix else expectations_file
+        file_path = package_prefix + "/" + resolved_expectations if package_prefix else resolved_expectations
         record_args = record_args + ["--expectations-file=" + file_path]
 
     if extension:

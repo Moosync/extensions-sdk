@@ -38,7 +38,7 @@ def pytest_addoption(parser):
         "--expectations-file",
         action="store",
         default=None,
-        help="Path to expectations.json file",
+        help="Path to expectations.json or expectations.json.gz file",
     )
     parser.addoption(
         "--test-filter",
@@ -81,7 +81,12 @@ def moounit_recorder(request):
     if not expectations_file:
         test_dir = os.path.dirname(str(request.config.rootdir))
         default_file = os.path.join(test_dir, "expectations.json")
-        if record_mode or os.path.exists(default_file):
+        gz_file = default_file + ".gz"
+        if os.path.exists(default_file):
+            expectations_file = default_file
+        elif os.path.exists(gz_file):
+            expectations_file = gz_file
+        elif record_mode:
             expectations_file = default_file
 
     recorder = Recorder(

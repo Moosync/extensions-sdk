@@ -1,4 +1,5 @@
 import base64
+import gzip
 import json
 import os
 from typing import Any
@@ -17,6 +18,26 @@ from moounit.matcher import (
 )
 from moounit.models import ReplayIgnoreRule, Scope
 from moounit.sanitize import sanitize_main_command
+
+
+def _read_expectations_file(path: str) -> Any:
+    if path.endswith(".gz"):
+        with gzip.open(path, "rt", encoding="utf-8") as f:
+            return json.load(f)
+    with open(path, "r", encoding="utf-8") as f:
+        return json.load(f)
+
+
+def _write_expectations_file(path: str, payload: dict[str, Any]) -> None:
+    if path.endswith(".gz"):
+        encoded = (json.dumps(payload, indent=2) + "\n").encode("utf-8")
+        with open(path, "wb") as raw_f:
+            with gzip.GzipFile(fileobj=raw_f, mode="wb", mtime=0) as gz_f:
+                gz_f.write(encoded)
+        return
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(payload, f, indent=2)
+        f.write("\n")
 
 
 def bytes_to_b64(b: bytes) -> str:
@@ -247,18 +268,17 @@ class Recorder:
 
     def _load_expectations(self):
         try:
-            with open(self.expectations_file, "r", encoding="utf-8") as f:
-                data = json.load(f)
-                if isinstance(data, dict):
-                    self.existing_data = data
-                    self.replay_session_calls = []
-                    self.replay_test_calls = {
-                        k: list(v) for k, v in data.get("tests", {}).items()
-                    }
-                elif isinstance(data, list):
-                    self.existing_data = {"tests": {}}
-                    self.replay_session_calls = list(data)
-                    self.replay_test_calls = {}
+            data = _read_expectations_file(self.expectations_file)
+            if isinstance(data, dict):
+                self.existing_data = data
+                self.replay_session_calls = []
+                self.replay_test_calls = {
+                    k: list(v) for k, v in data.get("tests", {}).items()
+                }
+            elif isinstance(data, list):
+                self.existing_data = {"tests": {}}
+                self.replay_session_calls = list(data)
+                self.replay_test_calls = {}
         except Exception as e:
             print(
                 f"Warning: Failed to load expectations from {self.expectations_file}: {e}"
@@ -280,10 +300,9 @@ class Recorder:
         existing_payload: dict[str, Any] = {}
         if os.path.exists(target_file):
             try:
-                with open(target_file, "r", encoding="utf-8") as f:
-                    data = json.load(f)
-                    if isinstance(data, dict):
-                        existing_payload = data
+                data = _read_expectations_file(target_file)
+                if isinstance(data, dict):
+                    existing_payload = data
             except Exception as e:
                 print(
                     f"Warning: Failed to load existing expectations from {target_file}: {e}"
@@ -304,9 +323,7 @@ class Recorder:
         payload = dict(existing_payload)
         payload["tests"] = tests_data
 
-        with open(target_file, "w", encoding="utf-8") as f:
-            json.dump(payload, f, indent=2)
-            f.write("\n")
+        _write_expectations_file(target_file, payload)
 
     def record_call(
         self, call_type: str, request_data: Any, response_data: Any, scope: Scope

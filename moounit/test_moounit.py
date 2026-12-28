@@ -1,4 +1,5 @@
 # pylint: disable=unused-import,too-many-locals,too-many-statements,protected-access,no-member,too-few-public-methods,line-too-long,import-outside-toplevel,unspecified-encoding,too-many-lines,duplicate-code
+import gzip
 import hashlib
 import inspect
 import json
@@ -2029,3 +2030,57 @@ def test_partial_match_rejects_different_oneof_with_ignored_fields():
     assert reg_matched is False
     assert sec_matched is False
     assert http_matched is False
+
+
+def test_recorder_gzip_expectations_roundtrip(tmp_path):
+    expectations_path = str(tmp_path / "expectations.json.gz")
+    recorder = Recorder(record_mode=True, expectations_file=expectations_path)
+    cmd = MainCommand(get_network_status=GetNetworkStatusRequest())
+    resp = MainCommandResponse(
+        get_network_status=GetNetworkStatusResponse(is_online=False)
+    )
+
+    recorder.set_current_test("test_gz_roundtrip")
+    recorder.record_call("send_main_command", cmd, resp, Scope.LOCAL)
+    recorder.clear_current_test()
+    recorder.save_recorded_expectations()
+
+    with gzip.open(expectations_path, "rt", encoding="utf-8") as f:
+        data = json.load(f)
+    replay_recorder = Recorder(record_mode=False, expectations_file=expectations_path)
+    replay_recorder.set_current_test("test_gz_roundtrip")
+    replayed, err = replay_recorder.match_and_consume_replay(
+        "send_main_command", cmd, Scope.LOCAL
+    )
+
+    assert "test_gz_roundtrip" in data["tests"]
+    assert err is None
+    assert isinstance(replayed, MainCommandResponse)
+    assert replayed.get_network_status.is_online is False
+
+
+def test_recorder_gzip_expectations_filtered_merge(tmp_path):
+    expectations_path = str(tmp_path / "expectations.json.gz")
+    with gzip.open(expectations_path, "wt", encoding="utf-8") as f:
+        json.dump({"tests": {"test_existing": []}}, f)
+    recorder = Recorder(
+        record_mode=True,
+        expectations_file=expectations_path,
+        test_filter="test_new",
+    )
+    cmd = MainCommand(get_network_status=GetNetworkStatusRequest())
+    resp = MainCommandResponse(
+        get_network_status=GetNetworkStatusResponse(is_online=True)
+    )
+
+    recorder.set_current_test("test_new")
+    recorder.record_call("send_main_command", cmd, resp, Scope.LOCAL)
+    recorder.clear_current_test()
+    recorder.save_recorded_expectations()
+
+    with gzip.open(expectations_path, "rt", encoding="utf-8") as f:
+        data = json.load(f)
+
+    assert "test_existing" in data["tests"]
+    assert "test_new" in data["tests"]
+    assert len(data["tests"]["test_new"]) == 1
