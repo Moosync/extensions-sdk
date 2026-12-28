@@ -1,30 +1,31 @@
 import unittest
 from core.types.protos import extensions_pb2
-from moosync_edk.websocket import WebSocketManager
+from moosync_edk.websocket import WebSocketClient
 
 
-class TestWebSocketManager(unittest.TestCase):
+class TestWebSocketClient(unittest.TestCase):
     def test_handle_event_text_binary_and_closed(self):
         conn_id = 77
+        client = WebSocketClient(conn_id)
         received = []
         closed = []
 
-        WebSocketManager.on_message(conn_id, received.append)
-        WebSocketManager.on_close(conn_id, closed.append)
+        client.on_message(received.append)
+        client.on_close(closed.append)
 
-        WebSocketManager._handle_event(
+        WebSocketClient._handle_event(
             extensions_pb2.WsEventRequest(connection_id=conn_id, text="hi")
         )
-        WebSocketManager._handle_event(
+        WebSocketClient._handle_event(
             extensions_pb2.WsEventRequest(connection_id=conn_id, binary=b"\x01\x02")
         )
-        WebSocketManager._handle_event(
+        WebSocketClient._handle_event(
             extensions_pb2.WsEventRequest(
                 connection_id=conn_id,
                 closed=extensions_pb2.WsClosed(code=1001, reason="going away"),
             )
         )
-        WebSocketManager._handle_event(
+        WebSocketClient._handle_event(
             extensions_pb2.WsEventRequest(connection_id=conn_id, text="after-close")
         )
 

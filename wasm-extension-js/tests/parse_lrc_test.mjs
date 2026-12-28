@@ -44,7 +44,21 @@ test("parseLrcTimestamp valid and invalid", () => {
     assert.strictEqual(parseLrcTimestamp("00:01.50"), 1500n);
     assert.strictEqual(parseLrcTimestamp("01:30.123"), 90123n);
     assert.strictEqual(parseLrcTimestamp("02:00.5"), 120500n);
+    assert.strictEqual(parseLrcTimestamp("120:00.00"), 7200000n);
     assert.strictEqual(parseLrcTimestamp("00:00.00"), 0n);
+    assert.strictEqual(parseLrcTimestamp("00:01.12abc"), null);
+    assert.strictEqual(parseLrcTimestamp("12abc:01.00"), null);
     assert.strictEqual(parseLrcTimestamp("invalid"), null);
     assert.strictEqual(parseLrcTimestamp("ti:Title"), null);
+});
+
+test("parseLrc drops leading plain lines and strips inline tags", () => {
+    const lrc = "Header\n[00:05.00]Second\n[00:01.00]First <00:01.20>word";
+    const res = parseLrc(lrc);
+    assert.strictEqual(res.isSynced, true);
+    assert.strictEqual(res.lines.length, 2);
+    assert.strictEqual(res.lines[0].timeMs, 1000n);
+    assert.strictEqual(res.lines[0].text, "First word");
+    assert.strictEqual(res.lines[1].timeMs, 5000n);
+    assert.strictEqual(res.lines[1].text, "Second");
 });

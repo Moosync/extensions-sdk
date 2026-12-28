@@ -23,10 +23,9 @@ export * from "./generated_api";
 export * from "./generated_events";
 export type { Extension } from "./generated_events";
 export { ChildProcess, spawnProcess } from "./process";
-export { SocketClient, openSock } from "./socket";
-export { WebSocketClient, WebSocketManager } from "./websocket";
-export type { WebSocketMessage, WsCloseEvent } from "./websocket";
-import { handleInternalEvent } from "./generated_events";
+export { SocketClient } from "./socket";
+export { WebSocketClient } from "./websocket";
+export type { WebSocketMessage, WsCloseEvent, WsConnectOptions } from "./websocket";
 export { getPlatform } from "./platform";
 export type { PlatformInfo } from "./platform";
 export * from "./lrc";
@@ -36,14 +35,24 @@ export {
   protoValueToJs,
   protoStructToJs,
   jsToProtoValue,
+  isPrefKey,
+  extractPrefValue,
   getPreference,
   setPreference,
   deletePreference,
   getSecure,
   setSecure,
   deleteSecure,
+  getBoolPref,
+  getTrimmedPref,
+  getSecureOrPref,
+  textInputPref,
+  togglePref,
+  dropdownPref,
+  statusGroupPref,
 } from "./preferences";
 export * from "./utils";
+export * from "./helpers";
 export * from "./protos/extension_service_pb";
 export * from "./protos/extensions_pb";
 export * from "./protos/preferences_pb";
@@ -53,22 +62,36 @@ export * from "./protos/themes_pb";
 export * from "@bufbuild/protobuf";
 
 import * as generatedApi from "./generated_api";
+import { handleInternalEvent } from "./generated_events";
 import type { Extension, ExtensionEventMap } from "./generated_events";
-import { fetch, batchFetch } from "./http";
+import { fetch, batchFetch, batchFetchSettled } from "./http";
 import { getCache, setCache } from "./cache";
+import { parseLrc } from "./lrc";
+import { getPlatform } from "./platform";
 import {
   protoValueToJs,
   protoStructToJs,
   jsToProtoValue,
+  isPrefKey,
+  extractPrefValue,
   getPreference,
   setPreference,
   deletePreference,
   getSecure,
   setSecure,
   deleteSecure,
+  getBoolPref,
+  getTrimmedPref,
+  getSecureOrPref,
+  textInputPref,
+  togglePref,
+  dropdownPref,
+  statusGroupPref,
 } from "./preferences";
 import { spawnProcess } from "./process";
-import { openSock } from "./socket";
+import { SocketClient } from "./socket";
+import { isOnline, unixTimestamp } from "./helpers";
+import { WebSocketClient } from "./websocket";
 import {
   ExtensionCommand,
   ExtensionCommandResponse,
@@ -98,14 +121,20 @@ const listeners: Map<keyof ExtensionEventMap, Function> = new Map();
 export function on<K extends keyof ExtensionEventMap>(
   event: K,
   handler: (
-    req: ExtensionEventMap[K]["req"]
-  ) => Promise<ExtensionEventMap[K]["resp"] | void> | ExtensionEventMap[K]["resp"] | void
+    req: ExtensionEventMap[K]["req"],
+  ) =>
+    | Promise<ExtensionEventMap[K]["resp"] | void>
+    | ExtensionEventMap[K]["resp"]
+    | void,
 ): void {
   listeners.set(event, handler);
 }
 
 export function callListener(event: string, payload: any): any {
-  if (registeredExtension && typeof (registeredExtension as any)[event] === "function") {
+  if (
+    registeredExtension &&
+    typeof (registeredExtension as any)[event] === "function"
+  ) {
     return (registeredExtension as any)[event](payload);
   }
   const handler = listeners.get(event as keyof ExtensionEventMap);
@@ -115,49 +144,47 @@ export function callListener(event: string, payload: any): any {
   return undefined;
 }
 
-export type ExtensionApi = typeof generatedApi & {
-  getCache: typeof getCache;
-  setCache: typeof setCache;
-  protoValueToJs: typeof protoValueToJs;
-  protoStructToJs: typeof protoStructToJs;
-  jsToProtoValue: typeof jsToProtoValue;
-  getPreference: typeof getPreference;
-  setPreference: typeof setPreference;
-  deletePreference: typeof deletePreference;
-  getSecure: typeof getSecure;
-  setSecure: typeof setSecure;
-  deleteSecure: typeof deleteSecure;
-  spawnProcess: typeof spawnProcess;
-  openSock: typeof openSock;
-  on: typeof on;
-  fetch: typeof fetch;
-  batchFetch: typeof batchFetch;
-};
-
 /**
  * Returns the Moosync Extension API client containing all host command methods, caching helpers, HTTP fetch utilities, and event registration.
  */
-export function getApi(): ExtensionApi {
+export function getApi() {
   return {
     ...generatedApi,
+    getPlatform,
+    parseLrc,
     getCache,
     setCache,
     protoValueToJs,
     protoStructToJs,
     jsToProtoValue,
+    isPrefKey,
+    extractPrefValue,
     getPreference,
     setPreference,
     deletePreference,
     getSecure,
     setSecure,
     deleteSecure,
+    getBoolPref,
+    getTrimmedPref,
+    getSecureOrPref,
+    textInputPref,
+    togglePref,
+    dropdownPref,
+    statusGroupPref,
     spawnProcess,
-    openSock,
+    SocketClient,
+    WebSocketClient,
     on,
     fetch,
     batchFetch,
+    batchFetchSettled,
+    isOnline,
+    unixTimestamp,
   };
 }
+
+export type ExtensionApi = ReturnType<typeof getApi>;
 
 export async function handle(
   command: ExtensionCommand,
@@ -173,24 +200,20 @@ export async function handle(
   if (payload) {
     const result = await Promise.resolve(callListener(caseStr as any, payload));
 
-    // Construct response based on responseField
     if (result !== undefined) {
-      const response = new ExtensionCommandResponse({
+      return new ExtensionCommandResponse({
         response: {
           case: caseStr as any,
           value: result,
         },
       });
-      return response;
-    } else {
-      const response = new ExtensionCommandResponse({
-        response: {
-          case: caseStr as any,
-          value: {},
-        },
-      });
-      return response;
     }
+    return new ExtensionCommandResponse({
+      response: {
+        case: caseStr as any,
+        value: {},
+      },
+    });
   }
   return undefined;
 }

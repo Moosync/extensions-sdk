@@ -12,8 +12,133 @@ import {
   SetPreferenceRequest,
   SetSecureRequest,
 } from "./protos/extensions_pb.js";
+import {
+  PreferenceItem,
+  PreferenceOption,
+  PreferenceType,
+  PreferenceValue,
+} from "./protos/preferences_pb.js";
 
 const WRAPPER_KEYS = ["stringValue", "numberValue", "boolValue"] as const;
+
+export function isPrefKey(changedKey: string, targetKey: string): boolean {
+  if (changedKey === targetKey) {
+    return true;
+  }
+  return (
+    changedKey.endsWith(targetKey) &&
+    changedKey.slice(0, changedKey.length - targetKey.length).endsWith(":")
+  );
+}
+
+export function extractPrefValue<T = unknown>(
+  struct: Struct | undefined,
+  targetKey: string,
+): T | undefined {
+  if (!struct) {
+    return undefined;
+  }
+  if (struct.fields.value) {
+    return protoValueToJs<T>(struct.fields.value);
+  }
+  if (struct.fields[targetKey]) {
+    return protoValueToJs<T>(struct.fields[targetKey]);
+  }
+  return protoStructToJs<T>(struct);
+}
+
+export async function getBoolPref(key: string, defaultValue: boolean): Promise<boolean> {
+  const val = await getPreference<boolean>(key);
+  return typeof val === "boolean" ? val : defaultValue;
+}
+
+export async function getTrimmedPref(key: string): Promise<string | undefined> {
+  const val = await getPreference<string>(key);
+  if (typeof val !== "string") {
+    return undefined;
+  }
+  const trimmed = val.trim();
+  return trimmed.length > 0 ? trimmed : undefined;
+}
+
+export async function getSecureOrPref(key: string): Promise<string | undefined> {
+  const secure = await getSecure<string>(key);
+  if (typeof secure === "string" && secure.trim().length > 0) {
+    return secure.trim();
+  }
+  return getTrimmedPref(key);
+}
+
+export function textInputPref(
+  id: string,
+  title: string,
+  subtitle: string,
+  defaultValue?: string,
+): PreferenceItem {
+  const val =
+    defaultValue !== undefined
+      ? new PreferenceValue({ value: { case: "stringValue", value: defaultValue } })
+      : undefined;
+  return new PreferenceItem({
+    prefType: PreferenceType.TEXT_INPUT_GROUP,
+    id,
+    title,
+    subtitle,
+    default: val,
+    value: val,
+  });
+}
+
+export function togglePref(
+  id: string,
+  title: string,
+  subtitle: string,
+  defaultValue: boolean,
+): PreferenceItem {
+  const val = new PreferenceValue({ value: { case: "boolValue", value: defaultValue } });
+  return new PreferenceItem({
+    prefType: PreferenceType.TOGGLE_GROUP,
+    id,
+    title,
+    subtitle,
+    default: val,
+    value: val,
+  });
+}
+
+export function dropdownPref(
+  id: string,
+  title: string,
+  subtitle: string,
+  defaultValue: string,
+  options: [string, string][],
+): PreferenceItem {
+  const val = new PreferenceValue({ value: { case: "stringValue", value: defaultValue } });
+  return new PreferenceItem({
+    prefType: PreferenceType.DROPDOWN_GROUP,
+    id,
+    title,
+    subtitle,
+    default: val,
+    value: val,
+    options: options.map(([optId, label]) => new PreferenceOption({ id: optId, label })),
+  });
+}
+
+export function statusGroupPref(
+  id: string,
+  title: string,
+  subtitle: string,
+  value: string,
+): PreferenceItem {
+  return new PreferenceItem({
+    prefType: PreferenceType.STATUS_GROUP,
+    id,
+    title,
+    subtitle,
+    value: new PreferenceValue({ value: { case: "stringValue", value } }),
+  });
+}
 
 export function protoValueToJs<T = unknown>(value?: Value): T | undefined {
   if (!value || value.kind.case === undefined || value.kind.case === "nullValue") {

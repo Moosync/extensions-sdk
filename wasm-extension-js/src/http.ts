@@ -52,13 +52,21 @@ export class BatchFetchResponse {
   }
 }
 
+export type BatchFetchSettledResult =
+  | { status: "fulfilled"; value: BatchFetchResponse }
+  | { status: "rejected"; reason: Error };
+
 /**
- * Executes multiple HTTP requests in a single host batch call.
+ * Executes multiple HTTP requests in a single host batch call and returns
+ * per-request settled results preserving 1:1 index alignment.
  */
-export async function batchFetch(
+export async function batchFetchSettled(
   requests: (string | BatchFetchRequest)[],
   options?: BatchFetchOptions,
-): Promise<BatchFetchResponse[]> {
+): Promise<BatchFetchSettledResult[]> {
+  if (requests.length === 0) {
+    return [];
+  }
   const protoRequests: HttpRequest[] = requests.map((req) => {
     if (typeof req === "string") {
       return new HttpRequest({
@@ -103,18 +111,32 @@ export async function batchFetch(
     throw new Error(batchResp.error);
   }
 
-  const responses: BatchFetchResponse[] = [];
-  for (let i = 0; i < batchResp.responses.length; i++) {
-    const item = batchResp.responses[i];
+  return batchResp.responses.map((item, i): BatchFetchSettledResult => {
     if (item.result.case === "response" && item.result.value) {
-      responses.push(new BatchFetchResponse(item.result.value));
-    } else if (item.result.case === "error") {
-      throw new Error(`Request #${i} failed: ${item.result.value}`);
-    } else {
-      throw new Error(`Request #${i} returned empty HTTP result`);
+      return { status: "fulfilled", value: new BatchFetchResponse(item.result.value) };
     }
-  }
+    if (item.result.case === "error") {
+      return { status: "rejected", reason: new Error(`Request #${i} failed: ${item.result.value}`) };
+    }
+    return { status: "rejected", reason: new Error(`Request #${i} returned empty HTTP result`) };
+  });
+}
 
+/**
+ * Executes multiple HTTP requests in a single host batch call.
+ */
+export async function batchFetch(
+  requests: (string | BatchFetchRequest)[],
+  options?: BatchFetchOptions,
+): Promise<BatchFetchResponse[]> {
+  const settled = await batchFetchSettled(requests, options);
+  const responses: BatchFetchResponse[] = [];
+  for (const item of settled) {
+    if (item.status === "rejected") {
+      throw item.reason;
+    }
+    responses.push(item.value);
+  }
   return responses;
 }
 
@@ -239,14 +261,29 @@ function toBatchFetchRequest(
 }
 
 function toResponse(resp: BatchFetchResponse): Response {
-  const textBody = new TextDecoder("utf-8").decode(resp.body);
-  const r = new Response(textBody, {
+  const rawBytes = resp.body;
+  const textBody = new TextDecoder("utf-8").decode(rawBytes);
+  const response = new Response(textBody, {
     status: resp.status,
     statusText: resp.statusText,
     headers: resp.headers,
   });
-
-  return r;
+  Object.defineProperties(response, {
+    arrayBuffer: {
+      value: async (): Promise<ArrayBuffer> =>
+        rawBytes.buffer.slice(
+          rawBytes.byteOffset,
+          rawBytes.byteOffset + rawBytes.byteLength,
+        ) as ArrayBuffer,
+    },
+    bytes: {
+      value: async (): Promise<Uint8Array> => new Uint8Array(rawBytes),
+    },
+    clone: {
+      value: (): Response => toResponse(resp),
+    },
+  });
+  return response;
 }
 
 /**

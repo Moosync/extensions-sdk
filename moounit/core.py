@@ -57,6 +57,8 @@ from moounit.webview import (
 
 EVENT_TO_PROVIDER_SCOPE: dict[str, int] = {
     "requested_search_result": ExtensionProviderScope.SEARCH,
+    "requested_song_from_id": ExtensionProviderScope.SEARCH,
+    "get_remote_url": ExtensionProviderScope.PLAYBACK_DETAILS,
     "requested_playlists": ExtensionProviderScope.PLAYLISTS,
     "requested_playlist_songs": ExtensionProviderScope.PLAYLIST_SONGS,
     "requested_artist_songs": ExtensionProviderScope.ARTIST_SONGS,
@@ -68,6 +70,7 @@ EVENT_TO_PROVIDER_SCOPE: dict[str, int] = {
     "requested_cover_art": ExtensionProviderScope.COVER_ART,
     "requested_song_context_menu": ExtensionProviderScope.SONG_CONTEXT_MENU,
     "requested_playlist_context_menu": ExtensionProviderScope.PLAYLIST_CONTEXT_MENU,
+    "context_menu_action": ExtensionProviderScope.SONG_CONTEXT_MENU,
     "perform_account_login": ExtensionProviderScope.ACCOUNTS,
     "oauth_callback": ExtensionProviderScope.ACCOUNTS,
     "song_added": ExtensionProviderScope.DATABASE_SONG_EVENTS,
@@ -86,6 +89,8 @@ EVENT_TO_PROVIDER_SCOPE: dict[str, int] = {
     "player_seek": ExtensionProviderScope.PLAYER_PROVIDER,
     "player_set_volume": ExtensionProviderScope.PLAYER_PROVIDER,
     "player_load_track": ExtensionProviderScope.PLAYER_PROVIDER,
+    "player_set_audio_config": ExtensionProviderScope.PLAYER_PROVIDER,
+    "player_queue_next_track": ExtensionProviderScope.PLAYER_PROVIDER,
 }
 
 
@@ -524,34 +529,6 @@ class Moounit(GeneratedMoounitGuestClient):
             PerformAccountLoginRequest(account_id=account_id, login_status=True)
         )
         return self.complete_webview_login(response)
-
-    def replay_ignore(
-        self,
-        request: Message,
-        ignore_fields: list[str] | str | None = None,
-        ignore_field: list[str] | str | None = None,
-        regex: str | None = None,
-        test_name: str | None = None,
-    ) -> None:
-        self.manager.replay_ignore(
-            request=request,
-            ignore_fields=ignore_fields,
-            ignore_field=ignore_field,
-            regex=regex,
-            test_name=test_name,
-        )
-
-    def clear_local_expectations(self) -> None:
-        self.manager.clear_local_expectations()
-
-    def verify_and_clear_local_expectations(self) -> None:
-        self.manager.verify_and_clear_local_expectations()
-
-    def clear_session_expectations(self) -> None:
-        self.manager.clear_session_expectations()
-
-    def verify_and_clear_session_expectations(self) -> None:
-        self.manager.verify_and_clear_session_expectations()
 
     def __getattr__(self, name: str) -> object:
         if name in (

@@ -160,28 +160,42 @@ service ExtensionHostService {
   }
 
   // Writes input data to standard input of an active spawned child process.
-  rpc WriteProcessStdin(WriteProcessStdinRequest) returns (WriteProcessStdinResponse);
+  rpc WriteProcessStdin(WriteProcessStdinRequest) returns (WriteProcessStdinResponse) {
+    option (has_wrapper) = true;
+  }
 
   // Reads standard output or standard error data from an active spawned child process.
-  rpc ReadProcessStdout(ReadProcessStdoutRequest) returns (ReadProcessStdoutResponse);
+  rpc ReadProcessStdout(ReadProcessStdoutRequest) returns (ReadProcessStdoutResponse) {
+    option (has_wrapper) = true;
+  }
 
   // Terminates an active spawned child process.
-  rpc KillProcess(KillProcessRequest) returns (KillProcessResponse);
+  rpc KillProcess(KillProcessRequest) returns (KillProcessResponse) {
+    option (has_wrapper) = true;
+  }
 
   // Checks whether a spawned child process is still running and gets its exit code.
-  rpc GetProcessStatus(GetProcessStatusRequest) returns (GetProcessStatusResponse);
+  rpc GetProcessStatus(GetProcessStatusRequest) returns (GetProcessStatusResponse) {
+    option (has_wrapper) = true;
+  }
 
   // Notifies the host player of custom playback events or state overrides.
   rpc NotifyPlayerEvent(NotifyPlayerEventRequest) returns (NotifyPlayerEventResponse);
 
   // Establishes a WebSocket client connection to a remote WebSocket server.
-  rpc WsConnect(WsConnectRequest) returns (WsConnectResponse);
+  rpc WsConnect(WsConnectRequest) returns (WsConnectResponse) {
+    option (has_wrapper) = true;
+  }
 
   // Sends a text or binary message through an active WebSocket connection.
-  rpc WsSend(WsSendRequest) returns (WsSendResponse);
+  rpc WsSend(WsSendRequest) returns (WsSendResponse) {
+    option (has_wrapper) = true;
+  }
 
   // Closes an active WebSocket connection with an optional code and reason.
-  rpc WsClose(WsCloseRequest) returns (WsCloseResponse);
+  rpc WsClose(WsCloseRequest) returns (WsCloseResponse) {
+    option (has_wrapper) = true;
+  }
 
   // Retrieves paginated song listening analytics (requires Analytics scope).
   rpc GetAnalytics(GetAnalyticsRequest) returns (GetAnalyticsResponse);
@@ -351,10 +365,10 @@ service WebSocketEventsService {
   rpc WsEvent(WsEventRequest) returns (WsEventResponse) {
     option (moosync.types.is_event_notification) = true;
     option (moosync.types.sdk_manager) = {
-      rust: "crate::websocket::WebSocketManager"
-      go: "getWebSocketManager()"
-      py: "moosync_edk.websocket.WebSocketManager"
-      ts: "./websocket.js.WebSocketManager"
+      rust: "crate::websocket::WebSocketClient"
+      go: "defaultWebSocketClient"
+      py: "moosync_edk.websocket.WebSocketClient"
+      ts: "./websocket.js.WebSocketClient"
     };
   }
 }

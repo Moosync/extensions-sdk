@@ -6,9 +6,137 @@ use extensions_proto::moosync::types::{
 use extensions_proto::struct_proto::google::protobuf::{
     value::Kind, ListValue, Struct as ProtoStruct, Value as ProtoValue,
 };
+use preferences_proto::moosync::types::{
+    preference_value, PreferenceItem, PreferenceOption, PreferenceType, PreferenceValue,
+};
 use serde::de::DeserializeOwned;
 use serde::Serialize;
 use serde_json::{Map, Number, Value as JsonValue};
+
+/// Checks whether a preference-change key matches `target_key` either directly
+/// or with a `<package_name>:` prefix.
+pub fn is_pref_key(changed_key: &str, target_key: &str) -> bool {
+    changed_key == target_key
+        || changed_key
+            .strip_suffix(target_key)
+            .is_some_and(|prefix| prefix.ends_with(':'))
+}
+
+/// Extracts a typed value from a `PreferenceChangedRequest` struct payload,
+/// unwrapping common `{ value: ... }` or `{ <target_key>: ... }` containers.
+pub fn extract_pref_value<T: DeserializeOwned>(
+    proto: ProtoStruct,
+    target_key: &str,
+) -> MoosyncResult<Option<T>> {
+    let json = proto_struct_to_json(proto);
+    let candidate = json
+        .get("value")
+        .or_else(|| json.get(target_key))
+        .unwrap_or(&json);
+    if candidate.is_null() {
+        return Ok(None);
+    }
+    serde_json::from_value(candidate.clone())
+        .map(Some)
+        .map_err(|e| MoosyncError::String(e.to_string()))
+}
+
+pub fn get_bool_pref(key: impl Into<String>, default: bool) -> bool {
+    get_preference::<bool>(key)
+        .ok()
+        .flatten()
+        .unwrap_or(default)
+}
+
+pub fn get_trimmed_pref(key: impl Into<String>) -> Option<String> {
+    get_preference::<String>(key)
+        .ok()
+        .flatten()
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+}
+
+pub fn get_secure_or_pref(key: impl Into<String>) -> Option<String> {
+    let key = key.into();
+    get_secure::<String>(&key)
+        .ok()
+        .flatten()
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+        .or_else(|| get_trimmed_pref(key))
+}
+
+pub fn text_input_pref(id: &str, title: &str, subtitle: &str, default: Option<&str>) -> PreferenceItem {
+    let val = default.map(|d| PreferenceValue {
+        value: Some(preference_value::Value::StringValue(d.into())),
+    });
+    PreferenceItem {
+        pref_type: PreferenceType::TextInputGroup as i32,
+        id: id.into(),
+        title: title.into(),
+        subtitle: subtitle.into(),
+        default: val.clone(),
+        value: val,
+        ..Default::default()
+    }
+}
+
+pub fn toggle_pref(id: &str, title: &str, subtitle: &str, default: bool) -> PreferenceItem {
+    let val = PreferenceValue {
+        value: Some(preference_value::Value::BoolValue(default)),
+    };
+    PreferenceItem {
+        pref_type: PreferenceType::ToggleGroup as i32,
+        id: id.into(),
+        title: title.into(),
+        subtitle: subtitle.into(),
+        default: Some(val.clone()),
+        value: Some(val),
+        ..Default::default()
+    }
+}
+
+pub fn dropdown_pref(
+    id: &str,
+    title: &str,
+    subtitle: &str,
+    default: &str,
+    options: &[(&str, &str)],
+) -> PreferenceItem {
+    let val = PreferenceValue {
+        value: Some(preference_value::Value::StringValue(default.into())),
+    };
+    PreferenceItem {
+        pref_type: PreferenceType::DropdownGroup as i32,
+        id: id.into(),
+        title: title.into(),
+        subtitle: subtitle.into(),
+        default: Some(val.clone()),
+        value: Some(val),
+        options: options
+            .iter()
+            .map(|(opt_id, label)| PreferenceOption {
+                id: (*opt_id).into(),
+                label: (*label).into(),
+            })
+            .collect(),
+        ..Default::default()
+    }
+}
+
+pub fn status_group_pref(id: &str, title: &str, subtitle: &str, value: &str) -> PreferenceItem {
+    let val = PreferenceValue {
+        value: Some(preference_value::Value::StringValue(value.into())),
+    };
+    PreferenceItem {
+        pref_type: PreferenceType::StatusGroup as i32,
+        id: id.into(),
+        title: title.into(),
+        subtitle: subtitle.into(),
+        value: Some(val),
+        ..Default::default()
+    }
+}
 
 pub fn get_preference<T: DeserializeOwned>(key: impl Into<String>) -> MoosyncResult<Option<T>> {
     let resp = api::host_get_preference(GetPreferenceRequest {
@@ -157,4 +285,42 @@ fn json_to_proto_value(value: JsonValue) -> ProtoValue {
         }),
     };
     ProtoValue { kind: Some(kind) }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_is_pref_key_matches_exact_and_prefixed() {
+        assert!(is_pref_key("api_key", "api_key"));
+        assert!(is_pref_key("app.moosync.ext:api_key", "api_key"));
+        assert!(!is_pref_key("other_api_key", "api_key"));
+        assert!(!is_pref_key("api_key_extra", "api_key"));
+    }
+
+    #[test]
+    fn test_extract_pref_value_unwraps_value_and_key() {
+        let mut fields = std::collections::BTreeMap::new();
+        fields.insert(
+            "value".to_string(),
+            ProtoValue {
+                kind: Some(Kind::StringValue("secret".into())),
+            },
+        );
+        let parsed: Option<String> =
+            extract_pref_value(ProtoStruct { fields }, "token").unwrap();
+        assert_eq!(parsed.as_deref(), Some("secret"));
+
+        let mut keyed = std::collections::BTreeMap::new();
+        keyed.insert(
+            "token".to_string(),
+            ProtoValue {
+                kind: Some(Kind::StringValue("from_key".into())),
+            },
+        );
+        let parsed2: Option<String> =
+            extract_pref_value(ProtoStruct { fields: keyed }, "token").unwrap();
+        assert_eq!(parsed2.as_deref(), Some("from_key"));
+    }
 }

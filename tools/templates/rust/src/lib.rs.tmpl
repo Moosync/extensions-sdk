@@ -1,34 +1,30 @@
 #![no_main]
 
 use moosync_edk::{
-    RequestedSearchResultRequest, SearchResult,
-    api::{
-        self, Accounts, ContextMenu, DatabaseEvents, Extension, PlayerEvents, PreferenceEvents,
-        Provider,
-    },
-    handler::register_extension,
-    info,
+    MoosyncResult,
+    api::{Provider, register_extension},
+    impl_default_traits, info,
+    types::{RequestedSearchResultRequest, RequestedSearchResultResponse},
 };
 
 struct $struct_name;
 
-impl Extension for $struct_name {}
-impl Accounts for $struct_name {}
-impl DatabaseEvents for $struct_name {}
-impl PlayerEvents for $struct_name {}
-impl PreferenceEvents for $struct_name {}
-impl ContextMenu for $struct_name {}
+impl_default_traits!(
+    $struct_name: Accounts,
+    ContextMenu,
+    DatabaseEvents,
+    PlayerEvents,
+    PlayerProvider,
+    PreferenceEvents,
+);
 
 impl Provider for $struct_name {
-    fn search(&self, req: RequestedSearchResultRequest) -> api::MoosyncResult<SearchResult> {
+    fn requested_search_result(
+        &self,
+        req: RequestedSearchResultRequest,
+    ) -> MoosyncResult<RequestedSearchResultResponse> {
         info!("Search requested for query: {}", req.query);
-        Ok(SearchResult {
-            songs: vec![],
-            artists: vec![],
-            playlists: vec![],
-            albums: vec![],
-            genres: vec![],
-        })
+        Ok(RequestedSearchResultResponse::default())
     }
 }
 

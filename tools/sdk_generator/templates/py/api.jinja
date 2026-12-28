@@ -25,7 +25,8 @@ class {{ s.trait_name }}(ABC):
 
 {% endfor %}
 {% for m in host_methods %}
-def {{ m.snake_name }}(req: extensions_pb2.{{ m.req_type }} | None = None) -> extensions_pb2.{{ m.resp_type }}:
+{% set fn_name = "host_" ~ m.snake_name if m.has_wrapper else m.snake_name %}
+def {{ fn_name }}(req: extensions_pb2.{{ m.req_type }} | None = None) -> extensions_pb2.{{ m.resp_type }}:
 {% if m.doc %}
 {{ m.doc | format_doc("pydoc", 4) }}
 {% endif %}
@@ -46,11 +47,12 @@ def {{ m.snake_name }}(req: extensions_pb2.{{ m.req_type }} | None = None) -> ex
 class ExtensionApi:
     """Strongly-typed Host API client for Moosync extensions."""
 {% for m in host_methods %}
-    def {{ m.snake_name }}(self, req: extensions_pb2.{{ m.req_type }} | None = None) -> extensions_pb2.{{ m.resp_type }}:
+{% set fn_name = "host_" ~ m.snake_name if m.has_wrapper else m.snake_name %}
+    def {{ fn_name }}(self, req: extensions_pb2.{{ m.req_type }} | None = None) -> extensions_pb2.{{ m.resp_type }}:
 {% if m.doc %}
 {{ m.doc | format_doc("pydoc", 8) }}
 {% endif %}
-        return {{ m.snake_name }}(req)
+        return {{ fn_name }}(req)
 {% endfor %}
 
 

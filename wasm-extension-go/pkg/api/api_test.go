@@ -128,3 +128,32 @@ func TestParseLrcTimestamp(t *testing.T) {
 		}
 	}
 }
+
+func TestParseLrcDropsLeadingPlainAndSorts(t *testing.T) {
+	lrc := "Header\n[00:05.00]Second\n[00:01.00]First <00:01.20>word"
+	lyrics, err := ParseLrc(lrc)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if !lyrics.GetIsSynced() || len(lyrics.GetLines()) != 2 {
+		t.Fatalf("expected 2 synced lines, got %+v", lyrics.GetLines())
+	}
+	if lyrics.GetLines()[0].GetText() != "First word" || lyrics.GetLines()[0].GetTimeMs() != 1000 {
+		t.Fatalf("unexpected first line: %+v", lyrics.GetLines()[0])
+	}
+	if lyrics.GetLines()[1].GetText() != "Second" || lyrics.GetLines()[1].GetTimeMs() != 5000 {
+		t.Fatalf("unexpected second line: %+v", lyrics.GetLines()[1])
+	}
+}
+
+func TestIsPrefKey(t *testing.T) {
+	if !IsPrefKey("token", "token") {
+		t.Fatal("expected exact match")
+	}
+	if !IsPrefKey("app.moosync.ext:token", "token") {
+		t.Fatal("expected prefixed match")
+	}
+	if IsPrefKey("other_token", "token") {
+		t.Fatal("expected mismatch")
+	}
+}

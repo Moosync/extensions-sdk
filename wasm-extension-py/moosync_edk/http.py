@@ -1,6 +1,8 @@
+import json
 from typing import Any, Dict, List, Optional, Sequence, Union
 from core.types.protos import extensions_pb2
-from moosync_edk.generated_api import batch_http_request as batch_http_request_host
+from moosync_edk.generated_api import host_batch_http_request
+
 
 class HttpRequest:
     def __init__(
@@ -29,6 +31,7 @@ class HttpRequest:
             timeout_ms=self.timeout_ms,
         )
 
+
 class HttpResponse:
     def __init__(self, proto: extensions_pb2.HttpResponse):
         self.status_code: int = proto.status_code
@@ -45,8 +48,8 @@ class HttpResponse:
         return self.body.decode("utf-8", errors="replace")
 
     def json(self) -> Any:
-        import json
         return json.loads(self.text)
+
 
 class HttpResult:
     def __init__(self, proto: extensions_pb2.HttpResult):
@@ -61,7 +64,10 @@ class HttpResult:
             self.response = None
             self.error = "Empty HTTP result"
 
-def http_batch_request(requests: Sequence[Union[HttpRequest, Dict[str, Any]]]) -> List[HttpResponse]:
+
+def http_batch_request_settled(
+    requests: Sequence[Union[HttpRequest, Dict[str, Any]]],
+) -> List[HttpResult]:
     if not requests:
         return []
     proto_reqs = []
@@ -69,35 +75,43 @@ def http_batch_request(requests: Sequence[Union[HttpRequest, Dict[str, Any]]]) -
         if isinstance(r, HttpRequest):
             proto_reqs.append(r.to_proto())
         elif isinstance(r, dict):
-            req_obj = HttpRequest(**r)
-            proto_reqs.append(req_obj.to_proto())
+            proto_reqs.append(HttpRequest(**r).to_proto())
         else:
             raise ValueError(f"Invalid request type: {type(r)}")
 
     batch = extensions_pb2.BatchHttpRequest(requests=proto_reqs)
-    batch_resp = batch_http_request_host(batch)
+    batch_resp = host_batch_http_request(batch)
 
     if batch_resp.HasField("error") and batch_resp.error:
-        raise Exception(batch_resp.error)
+        raise RuntimeError(batch_resp.error)
 
-    responses = []
-    for idx, item in enumerate(batch_resp.responses):
-        which = item.WhichOneof("result")
-        if which == "response":
-            responses.append(HttpResponse(item.response))
-        elif which == "error":
-            raise Exception(f"Request #{idx} failed: {item.error}")
+    return [HttpResult(item) for item in batch_resp.responses]
+
+
+def http_batch_request(
+    requests: Sequence[Union[HttpRequest, Dict[str, Any]]],
+) -> List[HttpResponse]:
+    settled = http_batch_request_settled(requests)
+    responses: List[HttpResponse] = []
+    for idx, item in enumerate(settled):
+        if item.response is not None:
+            responses.append(item.response)
         else:
-            raise Exception(f"Request #{idx} returned empty HTTP result")
+            raise RuntimeError(f"Request #{idx} failed: {item.error}")
     return responses
+
 
 def http_batch_get(
     urls: List[str],
     headers: Optional[Dict[str, str]] = None,
     timeout_ms: Optional[int] = None,
 ) -> List[HttpResponse]:
-    reqs = [HttpRequest(url=u, method="GET", headers=headers, timeout_ms=timeout_ms) for u in urls]
+    reqs = [
+        HttpRequest(url=u, method="GET", headers=headers, timeout_ms=timeout_ms)
+        for u in urls
+    ]
     return http_batch_request(reqs)
+
 
 def http_request(
     url: str,
@@ -115,8 +129,9 @@ def http_request(
     )
     resps = http_batch_request([req])
     if not resps:
-        raise Exception("Host runner returned empty response")
+        raise RuntimeError("Host runner returned empty response")
     return resps[0]
+
 
 def http_get(
     url: str,

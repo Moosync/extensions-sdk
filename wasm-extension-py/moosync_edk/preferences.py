@@ -1,15 +1,113 @@
 from typing import Any
 
-from core.types.protos import extensions_pb2
+from core.types.protos import extensions_pb2, preferences_pb2
 from google.protobuf import struct_pb2
 from moosync_edk.generated_api import (
-    get_preference as host_get_preference,
-    get_secure as host_get_secure,
-    set_preference as host_set_preference,
-    set_secure as host_set_secure,
+    host_get_preference,
+    host_get_secure,
+    host_set_preference,
+    host_set_secure,
 )
 
 _WRAPPER_KEYS = ("stringValue", "numberValue", "boolValue")
+
+
+def is_pref_key(changed_key: str, target_key: str) -> bool:
+    if changed_key == target_key:
+        return True
+    return changed_key.endswith(target_key) and changed_key[
+        : len(changed_key) - len(target_key)
+    ].endswith(":")
+
+
+def extract_pref_value(struct: struct_pb2.Struct | None, target_key: str) -> Any:
+    if struct is None:
+        return None
+    if "value" in struct.fields:
+        return proto_value_to_python(struct.fields["value"])
+    if target_key in struct.fields:
+        return proto_value_to_python(struct.fields[target_key])
+    return proto_struct_to_dict(struct)
+
+
+def get_bool_pref(key: str, default: bool) -> bool:
+    val = get_preference(key, None)
+    return val if isinstance(val, bool) else default
+
+
+def get_trimmed_pref(key: str) -> str | None:
+    val = get_preference(key, None)
+    if not isinstance(val, str):
+        return None
+    trimmed = val.strip()
+    return trimmed if trimmed else None
+
+
+def get_secure_or_pref(key: str) -> str | None:
+    val = get_secure(key, None)
+    if isinstance(val, str) and val.strip():
+        return val.strip()
+    return get_trimmed_pref(key)
+
+
+def text_input_pref(
+    id: str, title: str, subtitle: str, default: str | None = None
+) -> preferences_pb2.PreferenceItem:
+    kwargs: dict[str, Any] = {
+        "pref_type": preferences_pb2.PREFERENCE_TYPE_TEXT_INPUT_GROUP,
+        "id": id,
+        "title": title,
+        "subtitle": subtitle,
+    }
+    if default is not None:
+        val = preferences_pb2.PreferenceValue(string_value=default)
+        kwargs["default"] = val
+        kwargs["value"] = val
+    return preferences_pb2.PreferenceItem(**kwargs)
+
+
+def toggle_pref(
+    id: str, title: str, subtitle: str, default: bool
+) -> preferences_pb2.PreferenceItem:
+    val = preferences_pb2.PreferenceValue(bool_value=default)
+    return preferences_pb2.PreferenceItem(
+        pref_type=preferences_pb2.PREFERENCE_TYPE_TOGGLE_GROUP,
+        id=id,
+        title=title,
+        subtitle=subtitle,
+        default=val,
+        value=val,
+    )
+
+
+def dropdown_pref(
+    id: str, title: str, subtitle: str, default: str, options: list[tuple[str, str]]
+) -> preferences_pb2.PreferenceItem:
+    val = preferences_pb2.PreferenceValue(string_value=default)
+    return preferences_pb2.PreferenceItem(
+        pref_type=preferences_pb2.PREFERENCE_TYPE_DROPDOWN_GROUP,
+        id=id,
+        title=title,
+        subtitle=subtitle,
+        default=val,
+        value=val,
+        options=[
+            preferences_pb2.PreferenceOption(id=opt_id, label=label)
+            for opt_id, label in options
+        ],
+    )
+
+
+def status_group_pref(
+    id: str, title: str, subtitle: str, value: str
+) -> preferences_pb2.PreferenceItem:
+    return preferences_pb2.PreferenceItem(
+        pref_type=preferences_pb2.PREFERENCE_TYPE_STATUS_GROUP,
+        id=id,
+        title=title,
+        subtitle=subtitle,
+        value=preferences_pb2.PreferenceValue(string_value=value),
+    )
 
 
 def proto_value_to_python(value: struct_pb2.Value | None) -> Any:

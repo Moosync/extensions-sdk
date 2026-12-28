@@ -143,7 +143,7 @@ def system_time(req: extensions_pb2.SystemTimeRequest | None = None) -> extensio
     if which == "system_time":
         return getattr(res, "system_time")
     raise RuntimeError(f"Unexpected response variant: {which}")
-def open_client_fd(req: extensions_pb2.OpenClientFdRequest | None = None) -> extensions_pb2.OpenClientFdResponse:
+def host_open_client_fd(req: extensions_pb2.OpenClientFdRequest | None = None) -> extensions_pb2.OpenClientFdResponse:
     """Opens a client socket at the specified path and returns a file descriptor handle."""
     if req is None:
         req = extensions_pb2.OpenClientFdRequest()
@@ -156,7 +156,7 @@ def open_client_fd(req: extensions_pb2.OpenClientFdRequest | None = None) -> ext
     if which == "open_client_fd":
         return getattr(res, "open_client_fd")
     raise RuntimeError(f"Unexpected response variant: {which}")
-def write_sock(req: extensions_pb2.WriteSockRequest | None = None) -> extensions_pb2.WriteSockResponse:
+def host_write_sock(req: extensions_pb2.WriteSockRequest | None = None) -> extensions_pb2.WriteSockResponse:
     """Writes a byte buffer to the socket associated with the given file descriptor handle."""
     if req is None:
         req = extensions_pb2.WriteSockRequest()
@@ -169,7 +169,7 @@ def write_sock(req: extensions_pb2.WriteSockRequest | None = None) -> extensions
     if which == "write_sock":
         return getattr(res, "write_sock")
     raise RuntimeError(f"Unexpected response variant: {which}")
-def read_sock(req: extensions_pb2.ReadSockRequest | None = None) -> extensions_pb2.ReadSockResponse:
+def host_read_sock(req: extensions_pb2.ReadSockRequest | None = None) -> extensions_pb2.ReadSockResponse:
     """Reads up to max_bytes from the socket associated with the given file descriptor handle."""
     if req is None:
         req = extensions_pb2.ReadSockRequest()
@@ -182,7 +182,7 @@ def read_sock(req: extensions_pb2.ReadSockRequest | None = None) -> extensions_p
     if which == "read_sock":
         return getattr(res, "read_sock")
     raise RuntimeError(f"Unexpected response variant: {which}")
-def batch_http_request(req: extensions_pb2.BatchHttpRequest | None = None) -> extensions_pb2.BatchHttpResponse:
+def host_batch_http_request(req: extensions_pb2.BatchHttpRequest | None = None) -> extensions_pb2.BatchHttpResponse:
     """Executes a batch of HTTP requests via the host network runner."""
     if req is None:
         req = extensions_pb2.BatchHttpRequest()
@@ -325,7 +325,7 @@ def get_queue(req: extensions_pb2.GetQueueRequest | None = None) -> extensions_p
     if which == "get_queue":
         return getattr(res, "get_queue")
     raise RuntimeError(f"Unexpected response variant: {which}")
-def get_preference(req: extensions_pb2.GetPreferenceRequest | None = None) -> extensions_pb2.GetPreferenceResponse:
+def host_get_preference(req: extensions_pb2.GetPreferenceRequest | None = None) -> extensions_pb2.GetPreferenceResponse:
     """Retrieves an extension preference value by key."""
     if req is None:
         req = extensions_pb2.GetPreferenceRequest()
@@ -338,7 +338,7 @@ def get_preference(req: extensions_pb2.GetPreferenceRequest | None = None) -> ex
     if which == "get_preference":
         return getattr(res, "get_preference")
     raise RuntimeError(f"Unexpected response variant: {which}")
-def set_preference(req: extensions_pb2.SetPreferenceRequest | None = None) -> extensions_pb2.SetPreferenceResponse:
+def host_set_preference(req: extensions_pb2.SetPreferenceRequest | None = None) -> extensions_pb2.SetPreferenceResponse:
     """Stores an extension preference value by key."""
     if req is None:
         req = extensions_pb2.SetPreferenceRequest()
@@ -351,7 +351,7 @@ def set_preference(req: extensions_pb2.SetPreferenceRequest | None = None) -> ex
     if which == "set_preference":
         return getattr(res, "set_preference")
     raise RuntimeError(f"Unexpected response variant: {which}")
-def get_secure(req: extensions_pb2.GetSecureRequest | None = None) -> extensions_pb2.GetSecureResponse:
+def host_get_secure(req: extensions_pb2.GetSecureRequest | None = None) -> extensions_pb2.GetSecureResponse:
     """Retrieves a securely stored credential or secret by key from the host keyring."""
     if req is None:
         req = extensions_pb2.GetSecureRequest()
@@ -364,7 +364,7 @@ def get_secure(req: extensions_pb2.GetSecureRequest | None = None) -> extensions
     if which == "get_secure":
         return getattr(res, "get_secure")
     raise RuntimeError(f"Unexpected response variant: {which}")
-def set_secure(req: extensions_pb2.SetSecureRequest | None = None) -> extensions_pb2.SetSecureResponse:
+def host_set_secure(req: extensions_pb2.SetSecureRequest | None = None) -> extensions_pb2.SetSecureResponse:
     """Stores a credential or secret securely in the host keyring/vault."""
     if req is None:
         req = extensions_pb2.SetSecureRequest()
@@ -533,7 +533,7 @@ def get_app_version(req: extensions_pb2.GetAppVersionRequest | None = None) -> e
     if which == "get_app_version":
         return getattr(res, "get_app_version")
     raise RuntimeError(f"Unexpected response variant: {which}")
-def get_cache(req: extensions_pb2.GetCacheRequest | None = None) -> extensions_pb2.GetCacheResponse:
+def host_get_cache(req: extensions_pb2.GetCacheRequest | None = None) -> extensions_pb2.GetCacheResponse:
     """Retrieves cached binary data associated with the specified cache key."""
     if req is None:
         req = extensions_pb2.GetCacheRequest()
@@ -546,7 +546,7 @@ def get_cache(req: extensions_pb2.GetCacheRequest | None = None) -> extensions_p
     if which == "get_cache":
         return getattr(res, "get_cache")
     raise RuntimeError(f"Unexpected response variant: {which}")
-def set_cache(req: extensions_pb2.SetCacheRequest | None = None) -> extensions_pb2.SetCacheResponse:
+def host_set_cache(req: extensions_pb2.SetCacheRequest | None = None) -> extensions_pb2.SetCacheResponse:
     """Stores binary data in the host cache with an optional time-to-live (TTL)."""
     if req is None:
         req = extensions_pb2.SetCacheRequest()
@@ -559,7 +559,7 @@ def set_cache(req: extensions_pb2.SetCacheRequest | None = None) -> extensions_p
     if which == "set_cache":
         return getattr(res, "set_cache")
     raise RuntimeError(f"Unexpected response variant: {which}")
-def spawn_process(req: extensions_pb2.SpawnProcessRequest | None = None) -> extensions_pb2.SpawnProcessResponse:
+def host_spawn_process(req: extensions_pb2.SpawnProcessRequest | None = None) -> extensions_pb2.SpawnProcessResponse:
     """Spawns a child process on the host system within permitted binary limits."""
     if req is None:
         req = extensions_pb2.SpawnProcessRequest()
@@ -572,7 +572,7 @@ def spawn_process(req: extensions_pb2.SpawnProcessRequest | None = None) -> exte
     if which == "spawn_process":
         return getattr(res, "spawn_process")
     raise RuntimeError(f"Unexpected response variant: {which}")
-def write_process_stdin(req: extensions_pb2.WriteProcessStdinRequest | None = None) -> extensions_pb2.WriteProcessStdinResponse:
+def host_write_process_stdin(req: extensions_pb2.WriteProcessStdinRequest | None = None) -> extensions_pb2.WriteProcessStdinResponse:
     """Writes input data to standard input of an active spawned child process."""
     if req is None:
         req = extensions_pb2.WriteProcessStdinRequest()
@@ -585,7 +585,7 @@ def write_process_stdin(req: extensions_pb2.WriteProcessStdinRequest | None = No
     if which == "write_process_stdin":
         return getattr(res, "write_process_stdin")
     raise RuntimeError(f"Unexpected response variant: {which}")
-def read_process_stdout(req: extensions_pb2.ReadProcessStdoutRequest | None = None) -> extensions_pb2.ReadProcessStdoutResponse:
+def host_read_process_stdout(req: extensions_pb2.ReadProcessStdoutRequest | None = None) -> extensions_pb2.ReadProcessStdoutResponse:
     """Reads standard output or standard error data from an active spawned child process."""
     if req is None:
         req = extensions_pb2.ReadProcessStdoutRequest()
@@ -598,7 +598,7 @@ def read_process_stdout(req: extensions_pb2.ReadProcessStdoutRequest | None = No
     if which == "read_process_stdout":
         return getattr(res, "read_process_stdout")
     raise RuntimeError(f"Unexpected response variant: {which}")
-def kill_process(req: extensions_pb2.KillProcessRequest | None = None) -> extensions_pb2.KillProcessResponse:
+def host_kill_process(req: extensions_pb2.KillProcessRequest | None = None) -> extensions_pb2.KillProcessResponse:
     """Terminates an active spawned child process."""
     if req is None:
         req = extensions_pb2.KillProcessRequest()
@@ -611,7 +611,7 @@ def kill_process(req: extensions_pb2.KillProcessRequest | None = None) -> extens
     if which == "kill_process":
         return getattr(res, "kill_process")
     raise RuntimeError(f"Unexpected response variant: {which}")
-def get_process_status(req: extensions_pb2.GetProcessStatusRequest | None = None) -> extensions_pb2.GetProcessStatusResponse:
+def host_get_process_status(req: extensions_pb2.GetProcessStatusRequest | None = None) -> extensions_pb2.GetProcessStatusResponse:
     """Checks whether a spawned child process is still running and gets its exit code."""
     if req is None:
         req = extensions_pb2.GetProcessStatusRequest()
@@ -637,7 +637,7 @@ def notify_player_event(req: extensions_pb2.NotifyPlayerEventRequest | None = No
     if which == "notify_player_event":
         return getattr(res, "notify_player_event")
     raise RuntimeError(f"Unexpected response variant: {which}")
-def ws_connect(req: extensions_pb2.WsConnectRequest | None = None) -> extensions_pb2.WsConnectResponse:
+def host_ws_connect(req: extensions_pb2.WsConnectRequest | None = None) -> extensions_pb2.WsConnectResponse:
     """Establishes a WebSocket client connection to a remote WebSocket server."""
     if req is None:
         req = extensions_pb2.WsConnectRequest()
@@ -650,7 +650,7 @@ def ws_connect(req: extensions_pb2.WsConnectRequest | None = None) -> extensions
     if which == "ws_connect":
         return getattr(res, "ws_connect")
     raise RuntimeError(f"Unexpected response variant: {which}")
-def ws_send(req: extensions_pb2.WsSendRequest | None = None) -> extensions_pb2.WsSendResponse:
+def host_ws_send(req: extensions_pb2.WsSendRequest | None = None) -> extensions_pb2.WsSendResponse:
     """Sends a text or binary message through an active WebSocket connection."""
     if req is None:
         req = extensions_pb2.WsSendRequest()
@@ -663,7 +663,7 @@ def ws_send(req: extensions_pb2.WsSendRequest | None = None) -> extensions_pb2.W
     if which == "ws_send":
         return getattr(res, "ws_send")
     raise RuntimeError(f"Unexpected response variant: {which}")
-def ws_close(req: extensions_pb2.WsCloseRequest | None = None) -> extensions_pb2.WsCloseResponse:
+def host_ws_close(req: extensions_pb2.WsCloseRequest | None = None) -> extensions_pb2.WsCloseResponse:
     """Closes an active WebSocket connection with an optional code and reason."""
     if req is None:
         req = extensions_pb2.WsCloseRequest()
@@ -748,18 +748,18 @@ class ExtensionApi:
     def system_time(self, req: extensions_pb2.SystemTimeRequest | None = None) -> extensions_pb2.SystemTimeResponse:
         """Returns current host system time in seconds since Unix epoch."""
         return system_time(req)
-    def open_client_fd(self, req: extensions_pb2.OpenClientFdRequest | None = None) -> extensions_pb2.OpenClientFdResponse:
+    def host_open_client_fd(self, req: extensions_pb2.OpenClientFdRequest | None = None) -> extensions_pb2.OpenClientFdResponse:
         """Opens a client socket at the specified path and returns a file descriptor handle."""
-        return open_client_fd(req)
-    def write_sock(self, req: extensions_pb2.WriteSockRequest | None = None) -> extensions_pb2.WriteSockResponse:
+        return host_open_client_fd(req)
+    def host_write_sock(self, req: extensions_pb2.WriteSockRequest | None = None) -> extensions_pb2.WriteSockResponse:
         """Writes a byte buffer to the socket associated with the given file descriptor handle."""
-        return write_sock(req)
-    def read_sock(self, req: extensions_pb2.ReadSockRequest | None = None) -> extensions_pb2.ReadSockResponse:
+        return host_write_sock(req)
+    def host_read_sock(self, req: extensions_pb2.ReadSockRequest | None = None) -> extensions_pb2.ReadSockResponse:
         """Reads up to max_bytes from the socket associated with the given file descriptor handle."""
-        return read_sock(req)
-    def batch_http_request(self, req: extensions_pb2.BatchHttpRequest | None = None) -> extensions_pb2.BatchHttpResponse:
+        return host_read_sock(req)
+    def host_batch_http_request(self, req: extensions_pb2.BatchHttpRequest | None = None) -> extensions_pb2.BatchHttpResponse:
         """Executes a batch of HTTP requests via the host network runner."""
-        return batch_http_request(req)
+        return host_batch_http_request(req)
     def get_song(self, req: extensions_pb2.GetSongRequest | None = None) -> extensions_pb2.GetSongResponse:
         """Queries and retrieves song entities matching the given criteria from the host database."""
         return get_song(req)
@@ -790,18 +790,18 @@ class ExtensionApi:
     def get_queue(self, req: extensions_pb2.GetQueueRequest | None = None) -> extensions_pb2.GetQueueResponse:
         """Retrieves the current player queue state and list of queued tracks."""
         return get_queue(req)
-    def get_preference(self, req: extensions_pb2.GetPreferenceRequest | None = None) -> extensions_pb2.GetPreferenceResponse:
+    def host_get_preference(self, req: extensions_pb2.GetPreferenceRequest | None = None) -> extensions_pb2.GetPreferenceResponse:
         """Retrieves an extension preference value by key."""
-        return get_preference(req)
-    def set_preference(self, req: extensions_pb2.SetPreferenceRequest | None = None) -> extensions_pb2.SetPreferenceResponse:
+        return host_get_preference(req)
+    def host_set_preference(self, req: extensions_pb2.SetPreferenceRequest | None = None) -> extensions_pb2.SetPreferenceResponse:
         """Stores an extension preference value by key."""
-        return set_preference(req)
-    def get_secure(self, req: extensions_pb2.GetSecureRequest | None = None) -> extensions_pb2.GetSecureResponse:
+        return host_set_preference(req)
+    def host_get_secure(self, req: extensions_pb2.GetSecureRequest | None = None) -> extensions_pb2.GetSecureResponse:
         """Retrieves a securely stored credential or secret by key from the host keyring."""
-        return get_secure(req)
-    def set_secure(self, req: extensions_pb2.SetSecureRequest | None = None) -> extensions_pb2.SetSecureResponse:
+        return host_get_secure(req)
+    def host_set_secure(self, req: extensions_pb2.SetSecureRequest | None = None) -> extensions_pb2.SetSecureResponse:
         """Stores a credential or secret securely in the host keyring/vault."""
-        return set_secure(req)
+        return host_set_secure(req)
     def add_songs(self, req: extensions_pb2.AddSongsRequest | None = None) -> extensions_pb2.AddSongsResponse:
         """Inserts one or more songs into the host music database."""
         return add_songs(req)
@@ -838,39 +838,39 @@ class ExtensionApi:
     def get_app_version(self, req: extensions_pb2.GetAppVersionRequest | None = None) -> extensions_pb2.GetAppVersionResponse:
         """Retrieves the host application version string."""
         return get_app_version(req)
-    def get_cache(self, req: extensions_pb2.GetCacheRequest | None = None) -> extensions_pb2.GetCacheResponse:
+    def host_get_cache(self, req: extensions_pb2.GetCacheRequest | None = None) -> extensions_pb2.GetCacheResponse:
         """Retrieves cached binary data associated with the specified cache key."""
-        return get_cache(req)
-    def set_cache(self, req: extensions_pb2.SetCacheRequest | None = None) -> extensions_pb2.SetCacheResponse:
+        return host_get_cache(req)
+    def host_set_cache(self, req: extensions_pb2.SetCacheRequest | None = None) -> extensions_pb2.SetCacheResponse:
         """Stores binary data in the host cache with an optional time-to-live (TTL)."""
-        return set_cache(req)
-    def spawn_process(self, req: extensions_pb2.SpawnProcessRequest | None = None) -> extensions_pb2.SpawnProcessResponse:
+        return host_set_cache(req)
+    def host_spawn_process(self, req: extensions_pb2.SpawnProcessRequest | None = None) -> extensions_pb2.SpawnProcessResponse:
         """Spawns a child process on the host system within permitted binary limits."""
-        return spawn_process(req)
-    def write_process_stdin(self, req: extensions_pb2.WriteProcessStdinRequest | None = None) -> extensions_pb2.WriteProcessStdinResponse:
+        return host_spawn_process(req)
+    def host_write_process_stdin(self, req: extensions_pb2.WriteProcessStdinRequest | None = None) -> extensions_pb2.WriteProcessStdinResponse:
         """Writes input data to standard input of an active spawned child process."""
-        return write_process_stdin(req)
-    def read_process_stdout(self, req: extensions_pb2.ReadProcessStdoutRequest | None = None) -> extensions_pb2.ReadProcessStdoutResponse:
+        return host_write_process_stdin(req)
+    def host_read_process_stdout(self, req: extensions_pb2.ReadProcessStdoutRequest | None = None) -> extensions_pb2.ReadProcessStdoutResponse:
         """Reads standard output or standard error data from an active spawned child process."""
-        return read_process_stdout(req)
-    def kill_process(self, req: extensions_pb2.KillProcessRequest | None = None) -> extensions_pb2.KillProcessResponse:
+        return host_read_process_stdout(req)
+    def host_kill_process(self, req: extensions_pb2.KillProcessRequest | None = None) -> extensions_pb2.KillProcessResponse:
         """Terminates an active spawned child process."""
-        return kill_process(req)
-    def get_process_status(self, req: extensions_pb2.GetProcessStatusRequest | None = None) -> extensions_pb2.GetProcessStatusResponse:
+        return host_kill_process(req)
+    def host_get_process_status(self, req: extensions_pb2.GetProcessStatusRequest | None = None) -> extensions_pb2.GetProcessStatusResponse:
         """Checks whether a spawned child process is still running and gets its exit code."""
-        return get_process_status(req)
+        return host_get_process_status(req)
     def notify_player_event(self, req: extensions_pb2.NotifyPlayerEventRequest | None = None) -> extensions_pb2.NotifyPlayerEventResponse:
         """Notifies the host player of custom playback events or state overrides."""
         return notify_player_event(req)
-    def ws_connect(self, req: extensions_pb2.WsConnectRequest | None = None) -> extensions_pb2.WsConnectResponse:
+    def host_ws_connect(self, req: extensions_pb2.WsConnectRequest | None = None) -> extensions_pb2.WsConnectResponse:
         """Establishes a WebSocket client connection to a remote WebSocket server."""
-        return ws_connect(req)
-    def ws_send(self, req: extensions_pb2.WsSendRequest | None = None) -> extensions_pb2.WsSendResponse:
+        return host_ws_connect(req)
+    def host_ws_send(self, req: extensions_pb2.WsSendRequest | None = None) -> extensions_pb2.WsSendResponse:
         """Sends a text or binary message through an active WebSocket connection."""
-        return ws_send(req)
-    def ws_close(self, req: extensions_pb2.WsCloseRequest | None = None) -> extensions_pb2.WsCloseResponse:
+        return host_ws_send(req)
+    def host_ws_close(self, req: extensions_pb2.WsCloseRequest | None = None) -> extensions_pb2.WsCloseResponse:
         """Closes an active WebSocket connection with an optional code and reason."""
-        return ws_close(req)
+        return host_ws_close(req)
     def get_analytics(self, req: extensions_pb2.GetAnalyticsRequest | None = None) -> extensions_pb2.GetAnalyticsResponse:
         """Retrieves paginated song listening analytics (requires Analytics scope)."""
         return get_analytics(req)

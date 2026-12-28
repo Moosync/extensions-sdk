@@ -163,7 +163,7 @@ pub fn handle_command(
                     Response::PlayerQueueNextTrack(res)
                 }
                 Event::WsEvent(req) => {
-                    crate::websocket::WebSocketManager::handle_event(req);
+                    crate::websocket::WebSocketClient::handle_event(req);
                     Response::WsEvent(WsEventResponse {})
                 }
                 Event::ProcessEvent(req) => {

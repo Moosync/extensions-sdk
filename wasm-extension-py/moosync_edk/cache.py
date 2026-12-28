@@ -1,7 +1,7 @@
 from typing import Optional, Type, TypeVar
 from google.protobuf.message import Message
 from core.types.protos import extensions_pb2
-from moosync_edk.generated_api import get_cache as host_get_cache, set_cache as host_set_cache
+from moosync_edk.generated_api import host_get_cache, host_set_cache
 
 T = TypeVar("T", bound=Message)
 

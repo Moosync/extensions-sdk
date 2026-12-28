@@ -13,15 +13,8 @@ from string import Template
 
 # Language-specific definitions to place into bazel/<lang>.MODULE.bazel
 LANGUAGE_MODULE_DEFINITIONS: dict[str, str] = {
-    "rust": """bazel_dep(name = "rules_rust", version = "0.73.0")
-single_version_override(
-    module_name = "rules_rust",
-    patch_strip = 1,
-    patches = ["//patches:rules_rust_gnu_windows.patch"],
-    version = "0.73.0",
-)
-
-bazel_dep(name = "rules_rust_prost", version = "0.73.0")
+    "rust": """bazel_dep(name = "rules_rust", version = "0.75.0")
+bazel_dep(name = "rules_rust_prost", version = "0.75.0")
 
 rust = use_extension("@rules_rust//rust:extensions.bzl", "rust")
 rust.toolchain(
@@ -44,12 +37,6 @@ use_repo(rust, "rust_toolchains")
 register_toolchains("@rust_toolchains//:all")
 """,
     "js": """bazel_dep(name = "aspect_rules_js", version = "3.4.1")
-single_version_override(
-    module_name = "aspect_rules_js",
-    patch_strip = 1,
-    patches = ["//patches:aspect_rules_js_virtual_store_prefix.patch"],
-)
-
 bazel_dep(name = "aspect_rules_ts", version = "3.10.1")
 bazel_dep(name = "rules_nodejs", version = "6.7.5")
 

@@ -40,6 +40,16 @@ class TestParseLrc(unittest.TestCase):
         self.assertEqual(lyrics.lines[0].text, "First line")
         self.assertEqual(lyrics.lines[0].time_ms, 0)
 
+    def test_parse_lrc_edge_cases(self):
+        lrc = "Header\n[120:05.00]Long track\n[00:01.00]First <00:01.20>word"
+        lyrics = parse_lrc(lrc)
+        self.assertTrue(lyrics.is_synced)
+        self.assertEqual(len(lyrics.lines), 2)
+        self.assertEqual(lyrics.lines[0].time_ms, 1000)
+        self.assertEqual(lyrics.lines[0].text, "First word")
+        self.assertEqual(lyrics.lines[1].time_ms, 7_205_000)
+        self.assertEqual(lyrics.lines[1].text, "Long track")
+
 
 if __name__ == "__main__":
     unittest.main()

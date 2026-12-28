@@ -59,10 +59,3 @@ export class SocketClient {
     return res?.data ?? new Uint8Array(0);
   }
 }
-
-/**
- * Opens a client socket at the specified path and returns a {@link SocketClient} handle.
- */
-export async function openSock(path: string): Promise<SocketClient> {
-  return SocketClient.connect(path);
-}

@@ -6,6 +6,11 @@ import (
 	extensions "github.com/moosync/moosync/types/extensions"
 )
 
+type ChildProcess struct {
+	ID  uint64
+	PID uint32
+}
+
 type processHandlers struct {
 	onStdout func([]byte)
 	onStderr func([]byte)
@@ -17,6 +22,21 @@ var (
 	processHandlersMap  = make(map[uint64]*processHandlers)
 	defaultChildProcess = &ChildProcess{}
 )
+
+func SpawnProcess(path string, args []string, env map[string]string) (*ChildProcess, error) {
+	resp, err := HostSpawnProcess(&extensions.SpawnProcessRequest{
+		Path: path,
+		Args: args,
+		Env:  env,
+	})
+	if err != nil {
+		return nil, err
+	}
+	return &ChildProcess{
+		ID:  resp.ProcessId,
+		PID: resp.Pid,
+	}, nil
+}
 
 func updateProcessHandler(id uint64, fn func(*processHandlers)) {
 	processHandlersMu.Lock()
@@ -51,6 +71,61 @@ func (p *ChildProcess) Remove() {
 	processHandlersMu.Lock()
 	defer processHandlersMu.Unlock()
 	delete(processHandlersMap, p.ID)
+}
+
+func (c *ChildProcess) WriteStdin(data []byte) (uint64, error) {
+	resp, err := HostWriteProcessStdin(&extensions.WriteProcessStdinRequest{
+		ProcessId: c.ID,
+		Data:      data,
+	})
+	if err != nil {
+		return 0, err
+	}
+	return resp.BytesWritten, nil
+}
+
+func (c *ChildProcess) ReadStdout(maxBytes uint64) ([]byte, error) {
+	var max *uint64
+	if maxBytes > 0 {
+		max = &maxBytes
+	}
+	resp, err := HostReadProcessStdout(&extensions.ReadProcessStdoutRequest{
+		ProcessId: c.ID,
+		MaxBytes:  max,
+	})
+	if err != nil {
+		return nil, err
+	}
+	return resp.Data, nil
+}
+
+func (c *ChildProcess) ReadStdoutString(maxBytes uint64) (string, error) {
+	bytes, err := c.ReadStdout(maxBytes)
+	if err != nil {
+		return "", err
+	}
+	return string(bytes), nil
+}
+
+func (c *ChildProcess) Kill() (bool, error) {
+	c.Remove()
+	resp, err := HostKillProcess(&extensions.KillProcessRequest{
+		ProcessId: c.ID,
+	})
+	if err != nil {
+		return false, err
+	}
+	return resp.Success, nil
+}
+
+func (c *ChildProcess) GetStatus() (bool, *int32, error) {
+	resp, err := HostGetProcessStatus(&extensions.GetProcessStatusRequest{
+		ProcessId: c.ID,
+	})
+	if err != nil {
+		return false, nil, err
+	}
+	return resp.IsRunning, resp.ExitCode, nil
 }
 
 func (*ChildProcess) handleEvent(req *extensions.ProcessEventRequest) {

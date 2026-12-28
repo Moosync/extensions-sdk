@@ -8,10 +8,10 @@ import {
 } from "./protos/extensions_pb.js";
 import {
   hostSpawnProcess as generatedSpawnProcess,
-  writeProcessStdin as generatedWriteProcessStdin,
-  readProcessStdout as generatedReadProcessStdout,
-  killProcess as generatedKillProcess,
-  getProcessStatus as generatedGetProcessStatus,
+  hostWriteProcessStdin as generatedWriteProcessStdin,
+  hostReadProcessStdout as generatedReadProcessStdout,
+  hostKillProcess as generatedKillProcess,
+  hostGetProcessStatus as generatedGetProcessStatus,
 } from "./generated_api.js";
 
 interface ProcessHandlers {

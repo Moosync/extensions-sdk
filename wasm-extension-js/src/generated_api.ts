@@ -715,7 +715,7 @@ export async function hostSpawnProcess(req?: SpawnProcessRequest): Promise<Spawn
 /**
  * Writes input data to standard input of an active spawned child process.
  */
-export async function writeProcessStdin(req?: WriteProcessStdinRequest): Promise<WriteProcessStdinResponse | undefined> {
+export async function hostWriteProcessStdin(req?: WriteProcessStdinRequest): Promise<WriteProcessStdinResponse | undefined> {
   const response = await sendMainCommand(
     new MainCommand({
       command: {
@@ -733,7 +733,7 @@ export async function writeProcessStdin(req?: WriteProcessStdinRequest): Promise
 /**
  * Reads standard output or standard error data from an active spawned child process.
  */
-export async function readProcessStdout(req?: ReadProcessStdoutRequest): Promise<ReadProcessStdoutResponse | undefined> {
+export async function hostReadProcessStdout(req?: ReadProcessStdoutRequest): Promise<ReadProcessStdoutResponse | undefined> {
   const response = await sendMainCommand(
     new MainCommand({
       command: {
@@ -751,7 +751,7 @@ export async function readProcessStdout(req?: ReadProcessStdoutRequest): Promise
 /**
  * Terminates an active spawned child process.
  */
-export async function killProcess(req?: KillProcessRequest): Promise<KillProcessResponse | undefined> {
+export async function hostKillProcess(req?: KillProcessRequest): Promise<KillProcessResponse | undefined> {
   const response = await sendMainCommand(
     new MainCommand({
       command: {
@@ -769,7 +769,7 @@ export async function killProcess(req?: KillProcessRequest): Promise<KillProcess
 /**
  * Checks whether a spawned child process is still running and gets its exit code.
  */
-export async function getProcessStatus(req?: GetProcessStatusRequest): Promise<GetProcessStatusResponse | undefined> {
+export async function hostGetProcessStatus(req?: GetProcessStatusRequest): Promise<GetProcessStatusResponse | undefined> {
   const response = await sendMainCommand(
     new MainCommand({
       command: {
@@ -805,7 +805,7 @@ export async function notifyPlayerEvent(req?: NotifyPlayerEventRequest): Promise
 /**
  * Establishes a WebSocket client connection to a remote WebSocket server.
  */
-export async function wsConnect(req?: WsConnectRequest): Promise<WsConnectResponse | undefined> {
+export async function hostWsConnect(req?: WsConnectRequest): Promise<WsConnectResponse | undefined> {
   const response = await sendMainCommand(
     new MainCommand({
       command: {
@@ -823,7 +823,7 @@ export async function wsConnect(req?: WsConnectRequest): Promise<WsConnectRespon
 /**
  * Sends a text or binary message through an active WebSocket connection.
  */
-export async function wsSend(req?: WsSendRequest): Promise<WsSendResponse | undefined> {
+export async function hostWsSend(req?: WsSendRequest): Promise<WsSendResponse | undefined> {
   const response = await sendMainCommand(
     new MainCommand({
       command: {
@@ -841,7 +841,7 @@ export async function wsSend(req?: WsSendRequest): Promise<WsSendResponse | unde
 /**
  * Closes an active WebSocket connection with an optional code and reason.
  */
-export async function wsClose(req?: WsCloseRequest): Promise<WsCloseResponse | undefined> {
+export async function hostWsClose(req?: WsCloseRequest): Promise<WsCloseResponse | undefined> {
   const response = await sendMainCommand(
     new MainCommand({
       command: {

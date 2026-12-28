@@ -25,10 +25,6 @@ func ConnectSocket(path string) (*SocketClient, error) {
 	}, nil
 }
 
-func OpenSock(path string) (*SocketClient, error) {
-	return ConnectSocket(path)
-}
-
 func (c *SocketClient) Write(data []byte) (int64, error) {
 	resp, err := HostWriteSock(&extensions.WriteSockRequest{
 		SockId: c.SockID,

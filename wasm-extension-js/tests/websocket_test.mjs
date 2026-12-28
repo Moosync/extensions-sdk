@@ -1,14 +1,15 @@
 import assert from "node:assert/strict";
-import { WebSocketManager } from "../lib/src/websocket.js";
+import { WebSocketClient } from "../lib/src/websocket.js";
 import { handleInternalEvent } from "../lib/src/generated_events.js";
 import { ExtensionCommand, WsClosed, WsEventRequest } from "../lib/src/protos/extensions_pb.js";
 
 const connId = 99n;
+const client = new WebSocketClient(connId);
 const received = [];
 const closed = [];
 
-WebSocketManager.onMessage(connId, (msg) => received.push(msg));
-WebSocketManager.onClose(connId, (ev) => closed.push(ev));
+client.onMessage((msg) => received.push(msg));
+client.onClose((ev) => closed.push(ev));
 
 const res1 = await handleInternalEvent(
   new ExtensionCommand({

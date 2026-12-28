@@ -172,6 +172,30 @@ class Recorder:
         if self.expectations_file and os.path.exists(self.expectations_file):
             self._load_expectations()
 
+    def _build_replay_ignore(
+        self,
+        request: Any,
+        registry: list[ReplayIgnoreRule],
+        ignore_fields: list[str] | str | None = None,
+        ignore_field: list[str] | str | None = None,
+        regex: str | None = None,
+        test_name: str | None = None,
+    ) -> ReplayIgnoreBuilder:
+        fields: list[str] = []
+        for entry in (ignore_fields, ignore_field):
+            if isinstance(entry, str):
+                fields.append(entry)
+            elif entry:
+                fields.extend(entry)
+        rule = ReplayIgnoreRule(
+            request_filter=request,
+            ignore_fields=fields,
+            regex=regex,
+            remaining_times=-1,
+            test_name=test_name,
+        )
+        return ReplayIgnoreBuilder(rule, registry)
+
     def replay_ignore(
         self,
         request: Any,
@@ -180,27 +204,14 @@ class Recorder:
         regex: str | None = None,
         test_name: str | None = None,
     ) -> ReplayIgnoreBuilder:
-        fields = []
-        if ignore_fields:
-            if isinstance(ignore_fields, str):
-                fields.append(ignore_fields)
-            else:
-                fields.extend(ignore_fields)
-        if ignore_field:
-            if isinstance(ignore_field, str):
-                fields.append(ignore_field)
-            else:
-                fields.extend(ignore_field)
-
-        rule = ReplayIgnoreRule(
-            request_filter=request,
-            ignore_fields=fields,
+        return self._build_replay_ignore(
+            request=request,
+            registry=self.local_replay_ignore_rules,
+            ignore_fields=ignore_fields,
+            ignore_field=ignore_field,
             regex=regex,
-            remaining_times=-1,
             test_name=test_name or self.current_test_name,
         )
-        registry = self.local_replay_ignore_rules
-        return ReplayIgnoreBuilder(rule, registry)
 
     def session_replay_ignore(
         self,
@@ -210,26 +221,14 @@ class Recorder:
         regex: str | None = None,
         test_name: str | None = None,
     ) -> ReplayIgnoreBuilder:
-        fields = []
-        if ignore_fields:
-            if isinstance(ignore_fields, str):
-                fields.append(ignore_fields)
-            else:
-                fields.extend(ignore_fields)
-        if ignore_field:
-            if isinstance(ignore_field, str):
-                fields.append(ignore_field)
-            else:
-                fields.extend(ignore_field)
-
-        rule = ReplayIgnoreRule(
-            request_filter=request,
-            ignore_fields=fields,
+        return self._build_replay_ignore(
+            request=request,
+            registry=self.session_replay_ignore_rules,
+            ignore_fields=ignore_fields,
+            ignore_field=ignore_field,
             regex=regex,
-            remaining_times=-1,
             test_name=test_name,
         )
-        return ReplayIgnoreBuilder(rule, self.session_replay_ignore_rules)
 
     def clear_local_replay_ignore_rules(self):
         self.local_replay_ignore_rules.clear()

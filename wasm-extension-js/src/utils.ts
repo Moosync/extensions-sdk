@@ -22,16 +22,25 @@ export async function sendMainCommand(
  * Converts milliseconds to a protobuf Duration.
  */
 export function durationToProto(ms: number): Duration {
+  const clamped = Number.isFinite(ms) ? ms : 0;
+  const seconds = Math.trunc(clamped / 1000);
+  const nanos = Math.trunc((clamped % 1000) * 1_000_000);
   return new Duration({
-    seconds: BigInt(Math.floor(ms / 1000)),
-    nanos: (ms % 1000) * 1000000,
+    seconds: BigInt(seconds),
+    nanos,
   });
+}
+
+/**
+ * Converts seconds to a protobuf Duration.
+ */
+export function secondsToProto(seconds: number): Duration {
+  return durationToProto(seconds * 1000);
 }
 
 /**
  * Converts a protobuf Duration to milliseconds.
  */
 export function protoToDuration(duration: Duration): number {
-  return Number(duration.seconds) * 1000 + Math.floor(duration.nanos / 1000000);
+  return Number(duration.seconds) * 1000 + Math.floor(duration.nanos / 1_000_000);
 }
-

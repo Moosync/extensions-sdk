@@ -1,8 +1,8 @@
 from core.types.protos import extensions_pb2
 from moosync_edk.generated_api import (
-    open_client_fd as host_open_client_fd,
-    read_sock as host_read_sock,
-    write_sock as host_write_sock,
+    host_open_client_fd,
+    host_read_sock,
+    host_write_sock,
 )
 
 
@@ -36,7 +36,3 @@ class SocketClient:
             )
         )
         return resp.data if resp else b""
-
-
-def open_sock(path: str) -> SocketClient:
-    return SocketClient.connect(path)

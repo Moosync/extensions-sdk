@@ -9,27 +9,6 @@ exports_files(
     visibility = ["//visibility:public"],
 )
 
-py_library(
-    name = "elf_align_lib",
-    srcs = ["elf_align.py"],
-    imports = [".."],
-    visibility = ["//visibility:public"],
-)
-
-py_binary(
-    name = "elf_align",
-    srcs = ["elf_align.py"],
-    main = "elf_align.py",
-    visibility = ["//visibility:public"],
-)
-
-py_test(
-    name = "elf_align_test",
-    srcs = ["test_elf_align.py"],
-    main = "test_elf_align.py",
-    deps = [":elf_align_lib"],
-)
-
 py_binary(
     name = "hash_binary",
     srcs = ["hash_binary.py"],

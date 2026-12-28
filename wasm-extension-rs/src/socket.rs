@@ -49,7 +49,3 @@ impl SocketClient {
         Ok(resp.data)
     }
 }
-
-pub fn open_sock(path: impl Into<String>) -> MoosyncResult<SocketClient> {
-    SocketClient::connect(path)
-}

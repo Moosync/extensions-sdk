@@ -2,7 +2,7 @@
   "binary_crates": [
     "protoc-gen-prost 0.3.1"
   ],
-  "checksum": "ac0786b8f0197cf1890149380e961dd55c3075f27195860aa564c3f88320b5a2",
+  "checksum": "7168789bc8834f439025e37b6ffa06202e91aa8e26f577af90f93925f53f0a84",
   "conditions": {
     "aarch64-apple-darwin": [
       "aarch64-apple-darwin"
@@ -463,16 +463,8 @@
       "common_attrs": {
         "deps": [
           {
-            "id": "extism-convert 1.30.0",
-            "target": "extism_convert"
-          },
-          {
             "id": "extism-pdk 1.4.1",
             "target": "extism_pdk"
-          },
-          {
-            "id": "lazy_static 1.5.0",
-            "target": "lazy_static"
           },
           {
             "id": "prost 0.14.4",
@@ -493,10 +485,6 @@
           {
             "id": "serde_json 1.0.151",
             "target": "serde_json"
-          },
-          {
-            "id": "tokio 1.53.1",
-            "target": "tokio"
           },
           {
             "id": "tracing 0.1.44",
@@ -1164,35 +1152,6 @@
         }
       ],
       "version": "1.0.18"
-    },
-    "lazy_static 1.5.0": {
-      "common_attrs": {
-        "edition": "2015"
-      },
-      "library_target_name": "lazy_static",
-      "license": "MIT OR Apache-2.0",
-      "license_file": "LICENSE-APACHE",
-      "license_ids": [
-        "Apache-2.0",
-        "MIT"
-      ],
-      "name": "lazy_static",
-      "package_url": "https://github.com/rust-lang-nursery/lazy-static.rs",
-      "repository": {
-        "Http": {
-          "sha256": "bbd2bcb4c963f2ddae06a2efc7e9f3591312473c50c6685e1f298068316e66fe",
-          "url": "https://static.crates.io/crates/lazy_static/1.5.0/download"
-        }
-      },
-      "targets": [
-        {
-          "Library": {
-            "crate_name": "lazy_static",
-            "crate_root": "src/lib.rs"
-          }
-        }
-      ],
-      "version": "1.5.0"
     },
     "libc 0.2.189": {
       "build_script_attrs": {},
@@ -2862,9 +2821,7 @@
       "common_attrs": {
         "crate_features": [
           "clone-impls",
-          "default",
           "derive",
-          "full",
           "parsing",
           "printing",
           "proc-macro"
@@ -2972,95 +2929,6 @@
         }
       ],
       "version": "3.27.0"
-    },
-    "tokio 1.53.1": {
-      "common_attrs": {
-        "crate_features": [
-          "macros",
-          "rt",
-          "sync",
-          "time",
-          "tokio-macros"
-        ],
-        "deps": [
-          {
-            "id": "pin-project-lite 0.2.17",
-            "target": "pin_project_lite"
-          }
-        ],
-        "edition": "2021",
-        "proc_macro_deps": [
-          {
-            "id": "tokio-macros 2.7.2",
-            "target": "tokio_macros"
-          }
-        ]
-      },
-      "library_target_name": "tokio",
-      "license": "MIT",
-      "license_file": "LICENSE",
-      "license_ids": [
-        "MIT"
-      ],
-      "name": "tokio",
-      "package_url": "https://github.com/tokio-rs/tokio",
-      "repository": {
-        "Http": {
-          "sha256": "202caea871b69668250d242070849eb495be178ed697a3e98aebce5bc81a0bed",
-          "url": "https://static.crates.io/crates/tokio/1.53.1/download"
-        }
-      },
-      "targets": [
-        {
-          "Library": {
-            "crate_name": "tokio",
-            "crate_root": "src/lib.rs"
-          }
-        }
-      ],
-      "version": "1.53.1"
-    },
-    "tokio-macros 2.7.2": {
-      "common_attrs": {
-        "deps": [
-          {
-            "id": "proc-macro2 1.0.107",
-            "target": "proc_macro2"
-          },
-          {
-            "id": "quote 1.0.47",
-            "target": "quote"
-          },
-          {
-            "id": "syn 3.0.4",
-            "target": "syn"
-          }
-        ],
-        "edition": "2021"
-      },
-      "library_target_name": "tokio_macros",
-      "license": "MIT",
-      "license_file": "LICENSE",
-      "license_ids": [
-        "MIT"
-      ],
-      "name": "tokio-macros",
-      "package_url": "https://github.com/tokio-rs/tokio",
-      "repository": {
-        "Http": {
-          "sha256": "78773a2a397f451582ce068015985c33193cf6dea8b74d2a639fe457b2f07b0e",
-          "url": "https://static.crates.io/crates/tokio-macros/2.7.2/download"
-        }
-      },
-      "targets": [
-        {
-          "ProcMacro": {
-            "crate_name": "tokio_macros",
-            "crate_root": "src/lib.rs"
-          }
-        }
-      ],
-      "version": "2.7.2"
     },
     "toml_datetime 1.1.1+spec-1.1.0": {
       "common_attrs": {
@@ -3474,15 +3342,12 @@
     }
   },
   "direct_deps": [
-    "extism-convert 1.30.0",
     "extism-pdk 1.4.1",
-    "lazy_static 1.5.0",
     "prost 0.14.4",
     "prost-types 0.14.4",
     "protoc-gen-prost 0.3.1",
     "serde 1.0.229",
     "serde_json 1.0.151",
-    "tokio 1.53.1",
     "tracing 0.1.44"
   ],
   "direct_dev_deps": [],

@@ -22,7 +22,7 @@ def handle_extension_command() -> int:
 
     if which == "ws_event":
         import moosync_edk.websocket
-        moosync_edk.websocket.WebSocketManager._handle_event(getattr(cmd, "ws_event"))
+        moosync_edk.websocket.WebSocketClient._handle_event(getattr(cmd, "ws_event"))
         response = extensions_pb2.ExtensionCommandResponse()
         getattr(response, "ws_event").SetInParent()
         extism.output_bytes(response.SerializeToString())

@@ -79,7 +79,7 @@ import {
   PlayerQueueNextTrackRequest,
   PlayerQueueNextTrackResponse,
 } from "./protos/extensions_pb.js";
-import { WebSocketManager } from "./websocket.js";
+import { WebSocketClient } from "./websocket.js";
 import { ChildProcess } from "./process.js";
 
 export interface Provider {
@@ -541,7 +541,7 @@ export async function handleInternalEvent(
   command: ExtensionCommand,
 ): Promise<ExtensionCommandResponse | undefined> {
   if (command.event.case === "wsEvent" && command.event.value) {
-    await WebSocketManager.handleEvent(command.event.value);
+    await WebSocketClient.handleEvent(command.event.value);
     return new ExtensionCommandResponse({
       response: {
         case: "wsEvent",

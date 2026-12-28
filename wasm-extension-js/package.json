@@ -28,9 +28,9 @@
     "typedoc": "^0.25.13"
   },
   "bugs": {
-    "url": "https://github.com/Moosync/wasm-extension-runner/issues"
+    "url": "https://github.com/Moosync/extensions-sdk/issues"
   },
-  "homepage": "https://github.com/Moosync/wasm-extension-runner#readme",
+  "homepage": "https://github.com/Moosync/extensions-sdk#readme",
   "pnpm": {
     "onlyBuiltDependencies": [
       "esbuild",

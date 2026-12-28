@@ -2,10 +2,129 @@ package api
 
 import (
 	"encoding/json"
+	"strings"
 
 	extensions "github.com/moosync/moosync/types/extensions"
+	preferences "github.com/moosync/moosync/types/preferences"
 	"google.golang.org/protobuf/types/known/structpb"
 )
+
+func IsPrefKey(changedKey, targetKey string) bool {
+	if changedKey == targetKey {
+		return true
+	}
+	if prefix, ok := strings.CutSuffix(changedKey, targetKey); ok {
+		return strings.HasSuffix(prefix, ":")
+	}
+	return false
+}
+
+func ExtractPrefValue[T any](s *structpb.Struct, targetKey string) (T, bool, error) {
+	var zero T
+	if s == nil {
+		return zero, false, nil
+	}
+	if v, ok := s.Fields["value"]; ok {
+		return DecodePreferenceValue[T](v)
+	}
+	if v, ok := s.Fields[targetKey]; ok {
+		return DecodePreferenceValue[T](v)
+	}
+	res, err := DecodePreferenceStruct[T](s)
+	if err != nil {
+		return zero, false, err
+	}
+	return res, true, nil
+}
+
+func GetBoolPref(key string, defaultVal bool) bool {
+	if val, ok, err := GetPreference[bool](key); err == nil && ok {
+		return val
+	}
+	return defaultVal
+}
+
+func GetTrimmedPref(key string) (string, bool) {
+	if val, ok, err := GetPreference[string](key); err == nil && ok {
+		trimmed := strings.TrimSpace(val)
+		if trimmed != "" {
+			return trimmed, true
+		}
+	}
+	return "", false
+}
+
+func GetSecureOrPref(key string) (string, bool) {
+	if val, ok, err := GetSecure[string](key); err == nil && ok {
+		trimmed := strings.TrimSpace(val)
+		if trimmed != "" {
+			return trimmed, true
+		}
+	}
+	return GetTrimmedPref(key)
+}
+
+func TextInputPref(id, title, subtitle string, defaultVal *string) *preferences.PreferenceItem {
+	var val *preferences.PreferenceValue
+	if defaultVal != nil {
+		val = &preferences.PreferenceValue{
+			Value: &preferences.PreferenceValue_StringValue{StringValue: *defaultVal},
+		}
+	}
+	return &preferences.PreferenceItem{
+		PrefType: preferences.PreferenceType_PREFERENCE_TYPE_TEXT_INPUT_GROUP,
+		Id:       id,
+		Title:    title,
+		Subtitle: subtitle,
+		Default:  val,
+		Value:    val,
+	}
+}
+
+func TogglePref(id, title, subtitle string, defaultVal bool) *preferences.PreferenceItem {
+	val := &preferences.PreferenceValue{
+		Value: &preferences.PreferenceValue_BoolValue{BoolValue: defaultVal},
+	}
+	return &preferences.PreferenceItem{
+		PrefType: preferences.PreferenceType_PREFERENCE_TYPE_TOGGLE_GROUP,
+		Id:       id,
+		Title:    title,
+		Subtitle: subtitle,
+		Default:  val,
+		Value:    val,
+	}
+}
+
+func DropdownPref(id, title, subtitle, defaultVal string, options [][2]string) *preferences.PreferenceItem {
+	val := &preferences.PreferenceValue{
+		Value: &preferences.PreferenceValue_StringValue{StringValue: defaultVal},
+	}
+	opts := make([]*preferences.PreferenceOption, len(options))
+	for i, opt := range options {
+		opts[i] = &preferences.PreferenceOption{Id: opt[0], Label: opt[1]}
+	}
+	return &preferences.PreferenceItem{
+		PrefType: preferences.PreferenceType_PREFERENCE_TYPE_DROPDOWN_GROUP,
+		Id:       id,
+		Title:    title,
+		Subtitle: subtitle,
+		Default:  val,
+		Value:    val,
+		Options:  opts,
+	}
+}
+
+func StatusGroupPref(id, title, subtitle, value string) *preferences.PreferenceItem {
+	return &preferences.PreferenceItem{
+		PrefType: preferences.PreferenceType_PREFERENCE_TYPE_STATUS_GROUP,
+		Id:       id,
+		Title:    title,
+		Subtitle: subtitle,
+		Value: &preferences.PreferenceValue{
+			Value: &preferences.PreferenceValue_StringValue{StringValue: value},
+		},
+	}
+}
 
 func unwrapPreferenceValue(val *structpb.Value) *structpb.Value {
 	if val == nil {

@@ -126,8 +126,12 @@ impl HttpResponse {
         self.status_code >= 200 && self.status_code < 300
     }
 
-    pub fn text(&self) -> Result<String, std::string::FromUtf8Error> {
-        String::from_utf8(self.body.clone())
+    pub fn text(&self) -> Result<String, std::str::Utf8Error> {
+        std::str::from_utf8(&self.body).map(str::to_owned)
+    }
+
+    pub fn text_str(&self) -> Result<&str, std::str::Utf8Error> {
+        std::str::from_utf8(&self.body)
     }
 
     pub fn json<T: serde::de::DeserializeOwned>(&self) -> Result<T, serde_json::Error> {
@@ -169,11 +173,11 @@ pub fn get<S: AsRef<str>>(
     request(&req)
 }
 
-/// Executes multiple HTTP requests concurrently in parallel on the host.
-/// Returns Ok only if all requests succeed; returns Err if even one request fails.
-/// Failure and Success is in terms of Moosync's validation
-/// and not HTTP status codes
-pub fn batch_request(requests: &[HttpRequest]) -> Result<Vec<HttpResponse>, MoosyncError> {
+/// Executes multiple HTTP requests concurrently in parallel on the host,
+/// returning a per-request settled result preserving 1:1 index alignment with `requests`.
+pub fn batch_request_settled(
+    requests: &[HttpRequest],
+) -> Result<Vec<Result<HttpResponse, MoosyncError>>, MoosyncError> {
     if requests.is_empty() {
         return Ok(Vec::new());
     }
@@ -188,25 +192,31 @@ pub fn batch_request(requests: &[HttpRequest]) -> Result<Vec<HttpResponse>, Moos
         return Err(MoosyncError::String(err));
     }
 
-    let mut results = Vec::new();
-    for (idx, item) in res.responses.into_iter().enumerate() {
-        match item.result {
-            Some(http_result::Result::Response(r)) => {
-                results.push(r.into());
-            }
+    let results = res
+        .responses
+        .into_iter()
+        .enumerate()
+        .map(|(idx, item)| match item.result {
+            Some(http_result::Result::Response(r)) => Ok(r.into()),
             Some(http_result::Result::Error(err)) => {
-                return Err(MoosyncError::String(format!(
-                    "Request #{idx} failed: {err}"
-                )));
+                Err(MoosyncError::String(format!("Request #{idx} failed: {err}")))
             }
-            None => {
-                return Err(MoosyncError::String(format!(
-                    "Request #{idx} returned empty HTTP result"
-                )));
-            }
-        }
-    }
+            None => Err(MoosyncError::String(format!(
+                "Request #{idx} returned empty HTTP result"
+            ))),
+        })
+        .collect();
     Ok(results)
+}
+
+/// Executes multiple HTTP requests concurrently in parallel on the host.
+/// Returns Ok only if all requests succeed; returns Err if even one request fails.
+/// Failure and Success is in terms of Moosync's validation
+/// and not HTTP status codes
+pub fn batch_request(requests: &[HttpRequest]) -> Result<Vec<HttpResponse>, MoosyncError> {
+    batch_request_settled(requests)?
+        .into_iter()
+        .collect()
 }
 
 /// Convenience helper to perform parallel GET requests for a list of URLs.

@@ -7,16 +7,30 @@ use crate::types::*;
 
 pub use crate::cache::{get_cache, set_cache, set_cache_with_ttl};
 pub use crate::handler::register_extension;
+pub use crate::lrc::{parse_lrc, LrcParseError};
 pub use crate::platform::get_platform;
 pub use crate::preferences::{
-    delete_preference, delete_secure, from_proto_struct, from_proto_value, get_preference,
-    get_secure, set_preference, set_secure, to_proto_value,
+    delete_preference, delete_secure, dropdown_pref, extract_pref_value, from_proto_struct,
+    from_proto_value, get_bool_pref, get_preference, get_secure, get_secure_or_pref,
+    get_trimmed_pref, is_pref_key, set_preference, set_secure, status_group_pref,
+    text_input_pref, to_proto_value, toggle_pref,
 };
 pub use crate::process::spawn_process;
-pub use crate::response_utils::{duration_to_proto, parse_lrc, proto_to_duration, Extract};
-pub use crate::socket::{open_sock, SocketClient};
+pub use crate::socket::SocketClient;
+pub use crate::utils::{duration_to_proto, is_online, proto_to_duration, unix_timestamp};
 
 pub type MoosyncResult<T> = Result<T, MoosyncError>;
+
+/// Implements `moosync_edk::api::Extension` and any listed default provider/event traits for a type.
+#[macro_export]
+macro_rules! impl_default_traits {
+    ($ty:ty $(: $($trait_name:ident),* $(,)?)?) => {
+        impl $crate::api::Extension for $ty {}
+        $($(
+            impl $crate::api::$trait_name for $ty {}
+        )*)?
+    };
+}
 
 #[allow(unused_variables)]
 pub trait Provider {
@@ -888,7 +902,7 @@ pub fn host_spawn_process(req: SpawnProcessRequest) -> MoosyncResult<SpawnProces
     }
 }
 /// Writes input data to standard input of an active spawned child process.
-pub fn write_process_stdin(req: WriteProcessStdinRequest) -> MoosyncResult<WriteProcessStdinResponse> {
+pub fn host_write_process_stdin(req: WriteProcessStdinRequest) -> MoosyncResult<WriteProcessStdinResponse> {
     unsafe {
         let cmd = MainCommand {
             command: Some(main_command::Command::WriteProcessStdin(req)),
@@ -908,7 +922,7 @@ pub fn write_process_stdin(req: WriteProcessStdinRequest) -> MoosyncResult<Write
     }
 }
 /// Reads standard output or standard error data from an active spawned child process.
-pub fn read_process_stdout(req: ReadProcessStdoutRequest) -> MoosyncResult<ReadProcessStdoutResponse> {
+pub fn host_read_process_stdout(req: ReadProcessStdoutRequest) -> MoosyncResult<ReadProcessStdoutResponse> {
     unsafe {
         let cmd = MainCommand {
             command: Some(main_command::Command::ReadProcessStdout(req)),
@@ -928,7 +942,7 @@ pub fn read_process_stdout(req: ReadProcessStdoutRequest) -> MoosyncResult<ReadP
     }
 }
 /// Terminates an active spawned child process.
-pub fn kill_process(req: KillProcessRequest) -> MoosyncResult<KillProcessResponse> {
+pub fn host_kill_process(req: KillProcessRequest) -> MoosyncResult<KillProcessResponse> {
     unsafe {
         let cmd = MainCommand {
             command: Some(main_command::Command::KillProcess(req)),
@@ -948,7 +962,7 @@ pub fn kill_process(req: KillProcessRequest) -> MoosyncResult<KillProcessRespons
     }
 }
 /// Checks whether a spawned child process is still running and gets its exit code.
-pub fn get_process_status(req: GetProcessStatusRequest) -> MoosyncResult<GetProcessStatusResponse> {
+pub fn host_get_process_status(req: GetProcessStatusRequest) -> MoosyncResult<GetProcessStatusResponse> {
     unsafe {
         let cmd = MainCommand {
             command: Some(main_command::Command::GetProcessStatus(req)),
@@ -988,7 +1002,7 @@ pub fn notify_player_event(req: NotifyPlayerEventRequest) -> MoosyncResult<Notif
     }
 }
 /// Establishes a WebSocket client connection to a remote WebSocket server.
-pub fn ws_connect(req: WsConnectRequest) -> MoosyncResult<WsConnectResponse> {
+pub fn host_ws_connect(req: WsConnectRequest) -> MoosyncResult<WsConnectResponse> {
     unsafe {
         let cmd = MainCommand {
             command: Some(main_command::Command::WsConnect(req)),
@@ -1008,7 +1022,7 @@ pub fn ws_connect(req: WsConnectRequest) -> MoosyncResult<WsConnectResponse> {
     }
 }
 /// Sends a text or binary message through an active WebSocket connection.
-pub fn ws_send(req: WsSendRequest) -> MoosyncResult<WsSendResponse> {
+pub fn host_ws_send(req: WsSendRequest) -> MoosyncResult<WsSendResponse> {
     unsafe {
         let cmd = MainCommand {
             command: Some(main_command::Command::WsSend(req)),
@@ -1028,7 +1042,7 @@ pub fn ws_send(req: WsSendRequest) -> MoosyncResult<WsSendResponse> {
     }
 }
 /// Closes an active WebSocket connection with an optional code and reason.
-pub fn ws_close(req: WsCloseRequest) -> MoosyncResult<WsCloseResponse> {
+pub fn host_ws_close(req: WsCloseRequest) -> MoosyncResult<WsCloseResponse> {
     unsafe {
         let cmd = MainCommand {
             command: Some(main_command::Command::WsClose(req)),

@@ -58,27 +58,73 @@ struct ConnectionHandlers {
 static WS_HANDLERS: LazyLock<Mutex<HashMap<u64, ConnectionHandlers>>> =
     LazyLock::new(|| Mutex::new(HashMap::new()));
 
-pub struct WebSocketManager;
+#[derive(Debug, Clone)]
+pub struct WebSocketClient {
+    pub connection_id: u64,
+}
 
-impl WebSocketManager {
-    pub fn on_message(
-        connection_id: u64,
-        callback: impl Fn(WebSocketMessage) + Send + Sync + 'static,
-    ) {
+impl WebSocketClient {
+    pub fn connect(url: impl Into<String>) -> MoosyncResult<Self> {
+        Self::connect_with_options(url, HashMap::new(), Vec::new())
+    }
+
+    pub fn connect_with_options(
+        url: impl Into<String>,
+        headers: HashMap<String, String>,
+        protocols: Vec<String>,
+    ) -> MoosyncResult<Self> {
+        let req = WsConnectRequest {
+            url: url.into(),
+            headers,
+            protocols,
+        };
+        let resp = api::host_ws_connect(req)?;
         let mut handlers = WS_HANDLERS.lock().unwrap();
-        let entry = handlers.entry(connection_id).or_default();
+        handlers.entry(resp.connection_id).or_default();
+        Ok(Self {
+            connection_id: resp.connection_id,
+        })
+    }
+
+    pub fn on_message(&self, callback: impl Fn(WebSocketMessage) + Send + Sync + 'static) {
+        let mut handlers = WS_HANDLERS.lock().unwrap();
+        let entry = handlers.entry(self.connection_id).or_default();
         entry.on_message = Some(Arc::new(callback));
     }
 
-    pub fn on_close(connection_id: u64, callback: impl Fn(WsCloseEvent) + Send + Sync + 'static) {
+    pub fn on_close(&self, callback: impl Fn(WsCloseEvent) + Send + Sync + 'static) {
         let mut handlers = WS_HANDLERS.lock().unwrap();
-        let entry = handlers.entry(connection_id).or_default();
+        let entry = handlers.entry(self.connection_id).or_default();
         entry.on_close = Some(Arc::new(callback));
     }
 
-    pub fn remove(connection_id: u64) {
-        let mut handlers = WS_HANDLERS.lock().unwrap();
-        handlers.remove(&connection_id);
+    pub fn send_text(&self, text: impl Into<String>) -> MoosyncResult<()> {
+        let req = WsSendRequest {
+            connection_id: self.connection_id,
+            payload: Some(ws_send_request::Payload::Text(text.into())),
+        };
+        api::host_ws_send(req)?;
+        Ok(())
+    }
+
+    pub fn send_binary(&self, data: &[u8]) -> MoosyncResult<()> {
+        let req = WsSendRequest {
+            connection_id: self.connection_id,
+            payload: Some(ws_send_request::Payload::Binary(data.to_vec())),
+        };
+        api::host_ws_send(req)?;
+        Ok(())
+    }
+
+    pub fn close(&self, code: Option<u32>, reason: Option<String>) -> MoosyncResult<()> {
+        WS_HANDLERS.lock().unwrap().remove(&self.connection_id);
+        let req = WsCloseRequest {
+            connection_id: self.connection_id,
+            code,
+            reason,
+        };
+        api::host_ws_close(req)?;
+        Ok(())
     }
 
     fn message_callback(connection_id: u64) -> Option<MessageCallback> {
@@ -117,103 +163,47 @@ impl WebSocketManager {
     }
 }
 
-#[derive(Debug, Clone)]
-pub struct WebSocketClient {
-    pub connection_id: u64,
-}
-
-impl WebSocketClient {
-    pub fn connect(url: impl Into<String>) -> MoosyncResult<Self> {
-        let req = WsConnectRequest {
-            url: url.into(),
-            headers: Default::default(),
-            protocols: Vec::new(),
-        };
-        let resp = api::ws_connect(req)?;
-        let mut handlers = WS_HANDLERS.lock().unwrap();
-        handlers.entry(resp.connection_id).or_default();
-        Ok(Self {
-            connection_id: resp.connection_id,
-        })
-    }
-
-    pub fn on_message(&self, callback: impl Fn(WebSocketMessage) + Send + Sync + 'static) {
-        WebSocketManager::on_message(self.connection_id, callback);
-    }
-
-    pub fn on_close(&self, callback: impl Fn(WsCloseEvent) + Send + Sync + 'static) {
-        WebSocketManager::on_close(self.connection_id, callback);
-    }
-
-    pub fn send_text(&self, text: impl Into<String>) -> MoosyncResult<()> {
-        let req = WsSendRequest {
-            connection_id: self.connection_id,
-            payload: Some(ws_send_request::Payload::Text(text.into())),
-        };
-        api::ws_send(req)?;
-        Ok(())
-    }
-
-    pub fn send_binary(&self, data: &[u8]) -> MoosyncResult<()> {
-        let req = WsSendRequest {
-            connection_id: self.connection_id,
-            payload: Some(ws_send_request::Payload::Binary(data.to_vec())),
-        };
-        api::ws_send(req)?;
-        Ok(())
-    }
-
-    pub fn close(&self, code: Option<u32>, reason: Option<String>) -> MoosyncResult<()> {
-        WebSocketManager::remove(self.connection_id);
-        let req = WsCloseRequest {
-            connection_id: self.connection_id,
-            code,
-            reason,
-        };
-        api::ws_close(req)?;
-        Ok(())
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
     use std::sync::Mutex as StdMutex;
 
     #[test]
-    fn test_websocket_manager_handle_event() {
-        let conn_id = 12345;
+    fn test_websocket_client_handle_event() {
+        let client = WebSocketClient {
+            connection_id: 12345,
+        };
         let received = Arc::new(StdMutex::new(Vec::new()));
         let closed = Arc::new(StdMutex::new(Vec::new()));
 
         let received_clone = received.clone();
-        WebSocketManager::on_message(conn_id, move |msg| {
+        client.on_message(move |msg| {
             received_clone.lock().unwrap().push(msg);
         });
 
         let closed_clone = closed.clone();
-        WebSocketManager::on_close(conn_id, move |ev| {
+        client.on_close(move |ev| {
             closed_clone.lock().unwrap().push(ev);
         });
 
-        WebSocketManager::handle_event(WsEventRequest {
-            connection_id: conn_id,
+        WebSocketClient::handle_event(WsEventRequest {
+            connection_id: client.connection_id,
             event: Some(ws_event_request::Event::Text("hello-rs".into())),
         });
-        WebSocketManager::handle_event(WsEventRequest {
-            connection_id: conn_id,
+        WebSocketClient::handle_event(WsEventRequest {
+            connection_id: client.connection_id,
             event: Some(ws_event_request::Event::Binary(vec![7, 8])),
         });
-        WebSocketManager::handle_event(WsEventRequest {
-            connection_id: conn_id,
+        WebSocketClient::handle_event(WsEventRequest {
+            connection_id: client.connection_id,
             event: Some(ws_event_request::Event::Closed(WsClosed {
                 code: Some(1000),
                 reason: Some("normal".into()),
                 error: None,
             })),
         });
-        WebSocketManager::handle_event(WsEventRequest {
-            connection_id: conn_id,
+        WebSocketClient::handle_event(WsEventRequest {
+            connection_id: client.connection_id,
             event: Some(ws_event_request::Event::Text("ignored".into())),
         });
 

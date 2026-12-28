@@ -37,26 +37,28 @@ pub mod cache;
 pub mod generated_dispatcher;
 pub mod handler;
 pub mod http;
+pub mod lrc;
 pub mod platform;
-pub mod process;
 pub mod preferences;
-pub mod response_utils;
+pub mod process;
 pub mod socket;
+pub mod utils;
 pub mod websocket;
 
 pub mod types {
     pub use crate::api::MoosyncResult;
     pub use crate::handler::MoosyncError;
+    pub use crate::lrc::LrcParseError;
     pub use crate::platform::PlatformInfo;
     pub use crate::process::ChildProcess;
-    pub use crate::response_utils::LrcParseError;
     pub use crate::socket::SocketClient;
-    pub use crate::websocket::{WebSocketClient, WebSocketManager, WebSocketMessage, WsCloseEvent};
+    pub use crate::websocket::{WebSocketClient, WebSocketMessage, WsCloseEvent};
     pub use duration_proto::google::protobuf::Duration;
     pub use extensions_proto::moosync::types::*;
     pub use extensions_proto::struct_proto::google::protobuf::{
         value, ListValue, Struct, Value,
     };
+    pub use extensions_proto::timestamp_proto::google::protobuf::Timestamp;
     pub use preferences_proto::moosync::types::*;
     pub use songs_proto::moosync::types::*;
     pub use themes_proto::moosync::types::*;

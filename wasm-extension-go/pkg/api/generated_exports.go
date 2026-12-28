@@ -618,7 +618,7 @@ func handle_extension_command() int32 {
 			return 1
 		}
 	case *extensions.ExtensionCommand_WsEvent:
-		getWebSocketManager().handleEvent(e.WsEvent)
+		defaultWebSocketClient.handleEvent(e.WsEvent)
 		resp.Response = &extensions.ExtensionCommandResponse_WsEvent{
 			WsEvent: &extensions.WsEventResponse{},
 		}

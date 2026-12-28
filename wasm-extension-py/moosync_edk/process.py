@@ -1,11 +1,11 @@
 from collections.abc import Callable
 from core.types.protos import extensions_pb2
 from moosync_edk.generated_api import (
-    spawn_process as host_spawn_process,
-    write_process_stdin as host_write_process_stdin,
-    read_process_stdout as host_read_process_stdout,
-    kill_process as host_kill_process,
-    get_process_status as host_get_process_status,
+    host_get_process_status,
+    host_kill_process,
+    host_read_process_stdout,
+    host_spawn_process,
+    host_write_process_stdin,
 )
 
 

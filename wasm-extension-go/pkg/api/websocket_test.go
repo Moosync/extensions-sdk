@@ -6,32 +6,32 @@ import (
 	extensions "github.com/moosync/moosync/types/extensions"
 )
 
-func TestWebSocketManagerHandleEvent(t *testing.T) {
-	mgr := getWebSocketManager()
+func TestWebSocketClientHandleEvent(t *testing.T) {
 	const connID uint64 = 42
+	client := &WebSocketClient{ConnectionID: connID}
 
 	var received []WebSocketMessage
 	var closedEvents []WsCloseEvent
 
-	mgr.OnMessage(connID, func(msg WebSocketMessage) {
+	client.OnMessage(func(msg WebSocketMessage) {
 		received = append(received, msg)
 	})
-	mgr.OnClose(connID, func(ev WsCloseEvent) {
+	client.OnClose(func(ev WsCloseEvent) {
 		closedEvents = append(closedEvents, ev)
 	})
 
-	mgr.handleEvent(&extensions.WsEventRequest{
+	defaultWebSocketClient.handleEvent(&extensions.WsEventRequest{
 		ConnectionId: connID,
 		Event:        &extensions.WsEventRequest_Text{Text: "hello"},
 	})
-	mgr.handleEvent(&extensions.WsEventRequest{
+	defaultWebSocketClient.handleEvent(&extensions.WsEventRequest{
 		ConnectionId: connID,
 		Event:        &extensions.WsEventRequest_Binary{Binary: []byte{1, 2, 3}},
 	})
 
 	code := uint32(1000)
 	reason := "done"
-	mgr.handleEvent(&extensions.WsEventRequest{
+	defaultWebSocketClient.handleEvent(&extensions.WsEventRequest{
 		ConnectionId: connID,
 		Event: &extensions.WsEventRequest_Closed{
 			Closed: &extensions.WsClosed{
@@ -42,7 +42,7 @@ func TestWebSocketManagerHandleEvent(t *testing.T) {
 	})
 
 	// Subsequent events after close should not be delivered.
-	mgr.handleEvent(&extensions.WsEventRequest{
+	defaultWebSocketClient.handleEvent(&extensions.WsEventRequest{
 		ConnectionId: connID,
 		Event:        &extensions.WsEventRequest_Text{Text: "ignored"},
 	})

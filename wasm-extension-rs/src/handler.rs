@@ -20,13 +20,13 @@ use extism_pdk::FnResult;
 use std::{cell::RefCell, rc::Rc};
 
 thread_local!(
-    static EXTENSION: RefCell<Option<Rc<Box<dyn Extension>>>> = RefCell::new(None);
+    static EXTENSION: RefCell<Option<Rc<dyn Extension>>> = RefCell::new(None);
 );
 
 #[tracing::instrument(level = "debug", skip(extension))]
 pub fn register_extension(extension: Box<dyn Extension>) -> FnResult<()> {
     EXTENSION.with(|ext| {
-        ext.borrow_mut().replace(Rc::new(extension));
+        ext.borrow_mut().replace(Rc::from(extension));
     });
     Ok(())
 }
@@ -35,13 +35,11 @@ pub(crate) fn with_extension<F, R>(f: F) -> Result<R, extism_pdk::Error>
 where
     F: FnOnce(&dyn Extension) -> Result<R, extism_pdk::Error>,
 {
-    EXTENSION.with(|ext| {
-        if let Some(ext) = ext.borrow().as_ref() {
-            f(ext.as_ref().as_ref())
-        } else {
-            Err(extism_pdk::Error::msg("Extension not registered"))
-        }
-    })
+    let ext = EXTENSION.with(|ext| ext.borrow().clone());
+    match ext {
+        Some(ext) => f(ext.as_ref()),
+        None => Err(extism_pdk::Error::msg("Extension not registered")),
+    }
 }
 
 #[derive(Debug)]

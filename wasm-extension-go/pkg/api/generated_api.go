@@ -642,8 +642,8 @@ func HostSpawnProcess(req *extensions.SpawnProcessRequest) (*extensions.SpawnPro
 	}
 	return nil, errors.New("Invalid response type from host")
 }
-// WriteProcessStdin Writes input data to standard input of an active spawned child process.
-func WriteProcessStdin(req *extensions.WriteProcessStdinRequest) (*extensions.WriteProcessStdinResponse, error) {
+// HostWriteProcessStdin Writes input data to standard input of an active spawned child process.
+func HostWriteProcessStdin(req *extensions.WriteProcessStdinRequest) (*extensions.WriteProcessStdinResponse, error) {
 	cmd := &extensions.MainCommand{
 		Command: &extensions.MainCommand_WriteProcessStdin{
 			WriteProcessStdin: req,
@@ -658,8 +658,8 @@ func WriteProcessStdin(req *extensions.WriteProcessStdinRequest) (*extensions.Wr
 	}
 	return nil, errors.New("Invalid response type from host")
 }
-// ReadProcessStdout Reads standard output or standard error data from an active spawned child process.
-func ReadProcessStdout(req *extensions.ReadProcessStdoutRequest) (*extensions.ReadProcessStdoutResponse, error) {
+// HostReadProcessStdout Reads standard output or standard error data from an active spawned child process.
+func HostReadProcessStdout(req *extensions.ReadProcessStdoutRequest) (*extensions.ReadProcessStdoutResponse, error) {
 	cmd := &extensions.MainCommand{
 		Command: &extensions.MainCommand_ReadProcessStdout{
 			ReadProcessStdout: req,
@@ -674,8 +674,8 @@ func ReadProcessStdout(req *extensions.ReadProcessStdoutRequest) (*extensions.Re
 	}
 	return nil, errors.New("Invalid response type from host")
 }
-// KillProcess Terminates an active spawned child process.
-func KillProcess(req *extensions.KillProcessRequest) (*extensions.KillProcessResponse, error) {
+// HostKillProcess Terminates an active spawned child process.
+func HostKillProcess(req *extensions.KillProcessRequest) (*extensions.KillProcessResponse, error) {
 	cmd := &extensions.MainCommand{
 		Command: &extensions.MainCommand_KillProcess{
 			KillProcess: req,
@@ -690,8 +690,8 @@ func KillProcess(req *extensions.KillProcessRequest) (*extensions.KillProcessRes
 	}
 	return nil, errors.New("Invalid response type from host")
 }
-// GetProcessStatus Checks whether a spawned child process is still running and gets its exit code.
-func GetProcessStatus(req *extensions.GetProcessStatusRequest) (*extensions.GetProcessStatusResponse, error) {
+// HostGetProcessStatus Checks whether a spawned child process is still running and gets its exit code.
+func HostGetProcessStatus(req *extensions.GetProcessStatusRequest) (*extensions.GetProcessStatusResponse, error) {
 	cmd := &extensions.MainCommand{
 		Command: &extensions.MainCommand_GetProcessStatus{
 			GetProcessStatus: req,
@@ -722,8 +722,8 @@ func NotifyPlayerEvent(req *extensions.NotifyPlayerEventRequest) (*extensions.No
 	}
 	return nil, errors.New("Invalid response type from host")
 }
-// WsConnect Establishes a WebSocket client connection to a remote WebSocket server.
-func WsConnect(req *extensions.WsConnectRequest) (*extensions.WsConnectResponse, error) {
+// HostWsConnect Establishes a WebSocket client connection to a remote WebSocket server.
+func HostWsConnect(req *extensions.WsConnectRequest) (*extensions.WsConnectResponse, error) {
 	cmd := &extensions.MainCommand{
 		Command: &extensions.MainCommand_WsConnect{
 			WsConnect: req,
@@ -738,8 +738,8 @@ func WsConnect(req *extensions.WsConnectRequest) (*extensions.WsConnectResponse,
 	}
 	return nil, errors.New("Invalid response type from host")
 }
-// WsSend Sends a text or binary message through an active WebSocket connection.
-func WsSend(req *extensions.WsSendRequest) (*extensions.WsSendResponse, error) {
+// HostWsSend Sends a text or binary message through an active WebSocket connection.
+func HostWsSend(req *extensions.WsSendRequest) (*extensions.WsSendResponse, error) {
 	cmd := &extensions.MainCommand{
 		Command: &extensions.MainCommand_WsSend{
 			WsSend: req,
@@ -754,8 +754,8 @@ func WsSend(req *extensions.WsSendRequest) (*extensions.WsSendResponse, error) {
 	}
 	return nil, errors.New("Invalid response type from host")
 }
-// WsClose Closes an active WebSocket connection with an optional code and reason.
-func WsClose(req *extensions.WsCloseRequest) (*extensions.WsCloseResponse, error) {
+// HostWsClose Closes an active WebSocket connection with an optional code and reason.
+func HostWsClose(req *extensions.WsCloseRequest) (*extensions.WsCloseResponse, error) {
 	cmd := &extensions.MainCommand{
 		Command: &extensions.MainCommand_WsClose{
 			WsClose: req,

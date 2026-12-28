@@ -1,6 +1,6 @@
 from collections.abc import Callable
 from core.types.protos import extensions_pb2
-from moosync_edk.generated_api import ws_connect, ws_send, ws_close
+from moosync_edk.generated_api import host_ws_close, host_ws_connect, host_ws_send
 
 
 class WebSocketMessage:
@@ -31,26 +31,29 @@ class _ConnectionHandlers:
         self.on_close: Callable[[WsCloseEvent], None] | None = None
 
 
-class WebSocketManager:
+class WebSocketClient:
     _handlers: dict[int, _ConnectionHandlers] = {}
 
-    @classmethod
-    def on_message(
-        cls, connection_id: int, callback: Callable[[WebSocketMessage], None]
-    ) -> None:
-        entry = cls._handlers.setdefault(connection_id, _ConnectionHandlers())
-        entry.on_message = callback
+    def __init__(self, connection_id: int):
+        self.connection_id = connection_id
 
     @classmethod
-    def on_close(
-        cls, connection_id: int, callback: Callable[[WsCloseEvent], None]
-    ) -> None:
-        entry = cls._handlers.setdefault(connection_id, _ConnectionHandlers())
-        entry.on_close = callback
-
-    @classmethod
-    def remove(cls, connection_id: int) -> None:
-        cls._handlers.pop(connection_id, None)
+    def connect(
+        cls,
+        url: str,
+        headers: dict[str, str] | None = None,
+        protocols: list[str] | None = None,
+    ) -> "WebSocketClient":
+        req = extensions_pb2.WsConnectRequest(
+            url=url,
+            headers=headers or {},
+            protocols=protocols or [],
+        )
+        resp = host_ws_connect(req)
+        if not resp:
+            raise RuntimeError("Failed to connect websocket: no response from host")
+        cls._handlers.setdefault(resp.connection_id, _ConnectionHandlers())
+        return cls(resp.connection_id)
 
     @classmethod
     def _handle_event(cls, req: extensions_pb2.WsEventRequest) -> None:
@@ -76,36 +79,31 @@ class WebSocketManager:
                     )
                 )
 
-
-class WebSocketClient:
-    def __init__(self, connection_id: int):
-        self.connection_id = connection_id
-
-    @classmethod
-    def connect(cls, url: str) -> "WebSocketClient":
-        req = extensions_pb2.WsConnectRequest(url=url)
-        resp = ws_connect(req)
-        if not resp:
-            raise RuntimeError("Failed to connect websocket: no response from host")
-        return cls(resp.connection_id)
-
     def on_message(self, callback: Callable[[WebSocketMessage], None]) -> None:
-        WebSocketManager.on_message(self.connection_id, callback)
+        entry = WebSocketClient._handlers.setdefault(
+            self.connection_id, _ConnectionHandlers()
+        )
+        entry.on_message = callback
 
     def on_close(self, callback: Callable[[WsCloseEvent], None]) -> None:
-        WebSocketManager.on_close(self.connection_id, callback)
+        entry = WebSocketClient._handlers.setdefault(
+            self.connection_id, _ConnectionHandlers()
+        )
+        entry.on_close = callback
 
     def send_text(self, text: str) -> None:
         req = extensions_pb2.WsSendRequest(connection_id=self.connection_id, text=text)
-        ws_send(req)
+        host_ws_send(req)
 
     def send_binary(self, data: bytes) -> None:
-        req = extensions_pb2.WsSendRequest(connection_id=self.connection_id, binary=data)
-        ws_send(req)
+        req = extensions_pb2.WsSendRequest(
+            connection_id=self.connection_id, binary=data
+        )
+        host_ws_send(req)
 
     def close(self, code: int | None = None, reason: str | None = None) -> None:
-        WebSocketManager.remove(self.connection_id)
+        WebSocketClient._handlers.pop(self.connection_id, None)
         req = extensions_pb2.WsCloseRequest(
             connection_id=self.connection_id, code=code, reason=reason
         )
-        ws_close(req)
+        host_ws_close(req)

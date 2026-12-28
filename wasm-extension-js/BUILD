@@ -12,9 +12,7 @@ typedoc_bin.typedoc(
         ":node_modules/@bufbuild/protobuf",
         ":node_modules/@extism/js-pdk",
         ":node_modules/@types/node",
-        ":node_modules/@whatwg-node/fetch",
         ":node_modules/fast-text-encoding",
-        ":node_modules/ts-proto",
         ":node_modules/typescript",
     ],
     args = [
@@ -193,9 +191,7 @@ ts_project(
         ":node_modules/@bufbuild/protobuf",
         ":node_modules/@extism/js-pdk",
         ":node_modules/@types/node",
-        ":node_modules/@whatwg-node/fetch",
         ":node_modules/fast-text-encoding",
-        ":node_modules/ts-proto",
     ],
 )
 
@@ -249,8 +245,6 @@ js_test(
         ":node_modules/@bufbuild/protobuf",
         ":node_modules/@extism/js-pdk",
         ":node_modules/fast-text-encoding",
-        ":node_modules/@whatwg-node/fetch",
-        ":node_modules/ts-proto",
     ],
     entry_point = "tests/parse_lrc_test.mjs",
 )
@@ -263,8 +257,6 @@ js_test(
         ":node_modules/@bufbuild/protobuf",
         ":node_modules/@extism/js-pdk",
         ":node_modules/fast-text-encoding",
-        ":node_modules/@whatwg-node/fetch",
-        ":node_modules/ts-proto",
     ],
     entry_point = "tests/websocket_test.mjs",
 )
@@ -277,8 +269,6 @@ js_test(
         ":node_modules/@bufbuild/protobuf",
         ":node_modules/@extism/js-pdk",
         ":node_modules/fast-text-encoding",
-        ":node_modules/@whatwg-node/fetch",
-        ":node_modules/ts-proto",
     ],
     entry_point = "tests/process_test.mjs",
 )

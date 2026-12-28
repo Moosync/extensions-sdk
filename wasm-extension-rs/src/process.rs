@@ -53,7 +53,7 @@ fn remove_process_handlers(process_id: u64) {
 #[cfg(not(test))]
 fn kill_process_on_host(process_id: u64) -> MoosyncResult<bool> {
     let req = KillProcessRequest { process_id };
-    let resp = api::kill_process(req)?;
+    let resp = api::host_kill_process(req)?;
     Ok(resp.success)
 }
 
@@ -154,7 +154,7 @@ impl ChildProcess {
             process_id: self.id as u64,
             data: data.to_vec(),
         };
-        let resp = api::write_process_stdin(req)?;
+        let resp = api::host_write_process_stdin(req)?;
         Ok(resp.bytes_written)
     }
 
@@ -163,7 +163,7 @@ impl ChildProcess {
             process_id: self.id as u64,
             max_bytes,
         };
-        let resp = api::read_process_stdout(req)?;
+        let resp = api::host_read_process_stdout(req)?;
         Ok(resp.data)
     }
 
@@ -183,7 +183,7 @@ impl ChildProcess {
         let req = GetProcessStatusRequest {
             process_id: self.id as u64,
         };
-        let resp = api::get_process_status(req)?;
+        let resp = api::host_get_process_status(req)?;
         if !resp.is_running {
             self.terminated.store(true, Ordering::SeqCst);
         }

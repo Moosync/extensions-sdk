@@ -46,12 +46,9 @@ rust_library(
         "//protos:themes_rs",
         "//protos:ui_rs",
         "//protos:duration_rs",
-        "@sdk_wasm_crates//:extism-convert",
         "@sdk_wasm_crates//:extism-pdk",
-        "@sdk_wasm_crates//:lazy_static",
         "@sdk_wasm_crates//:prost",
         "@sdk_wasm_crates//:prost-types",
-        "@sdk_wasm_crates//:tokio",
         "@sdk_wasm_crates//:tracing",
     ],
 )
