@@ -19,6 +19,7 @@ pub use crate::process::spawn_process;
 pub use crate::socket::SocketClient;
 pub use crate::utils::{duration_to_proto, is_online, proto_to_duration, unix_timestamp};
 
+/// Result type returned by Moosync SDK host calls and extension callbacks.
 pub type MoosyncResult<T> = Result<T, MoosyncError>;
 
 /// Implements `moosync_edk::api::Extension` and any listed default provider/event traits for a type.
@@ -33,6 +34,7 @@ macro_rules! impl_default_traits {
 }
 
 {% for s in guest_services %}
+/// Guest service trait for `{{ s.name }}` callbacks dispatched by the host.
 #[allow(unused_variables)]
 pub trait {{ s.trait_name }} {
 {% for m in s.methods %}
@@ -52,6 +54,10 @@ pub trait {{ s.trait_name }} {
 }
 {% endfor %}
 
+/// Composite trait combining every guest service trait.
+///
+/// Implement every supertrait on your extension struct, then pass it to
+/// [`register_extension`] inside `init`.
 pub trait Extension:
 {% for s in guest_services %}
     {{ s.trait_name }} +

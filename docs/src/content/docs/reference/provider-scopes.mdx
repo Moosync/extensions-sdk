@@ -1,0 +1,243 @@
+---
+title: Provider Scopes
+description: Reference for all 20 PROVIDER_SCOPES constants, per-language extension events, outgoing host APIs, and SDK helper links.
+---
+
+import { Tabs, TabItem } from "@astrojs/starlight/components";
+
+export const base = import.meta.env.BASE_URL.endsWith("/")
+  ? import.meta.env.BASE_URL
+  : `${import.meta.env.BASE_URL}/`;
+
+Provider scopes declare what features your extension integrates with in Moosync. Importing `PROVIDER_SCOPES` in your `BUILD` file and listing scopes under `scopes = { ... }` unlocks the corresponding incoming extension events and gated host RPCs.
+
+## `PROVIDER_SCOPES` Reference
+
+```starlark title="my_extension/BUILD"
+load("@extensions_sdk//:defs.bzl", "PROVIDER_SCOPES", "rust_extension")
+
+# Reference PROVIDER_SCOPES constants inside the `scopes` attribute of your BUILD rule
+scopes = {
+    PROVIDER_SCOPES.SEARCH: "Search tracks, albums, artists, and playlists",
+}
+```
+
+| Constant | Manifest Key | What It Enables |
+| :--- | :--- | :--- |
+| `PROVIDER_SCOPES.SEARCH` | `search` | Catalog search queries for songs, albums, artists, and playlists. |
+| `PROVIDER_SCOPES.PLAYLISTS` | `playlists` | Listing remote user or service playlists. |
+| `PROVIDER_SCOPES.PLAYLIST_SONGS` | `playlist_songs` | Fetching paginated songs inside a playlist. |
+| `PROVIDER_SCOPES.ARTIST_SONGS` | `artist_songs` | Fetching paginated songs for an artist. |
+| `PROVIDER_SCOPES.ALBUM_SONGS` | `album_songs` | Fetching paginated songs inside an album. |
+| `PROVIDER_SCOPES.RECOMMENDATIONS` | `recommendations` | Supplying recommended tracks for the home feed. |
+| `PROVIDER_SCOPES.SCROBBLE` | `scrobble` | Receiving track scrobble notifications during playback. |
+| `PROVIDER_SCOPES.PLAYBACK_DETAILS` | `playback_details` | Resolving playable stream URLs, durations, and cache keys. |
+| `PROVIDER_SCOPES.ACCOUNT_DETAILS` | `account_details` | Exposing account status metadata in Moosync's UI. |
+| `PROVIDER_SCOPES.ACCOUNTS` | `accounts` | Handling account sign-in, sign-out, and OAuth callbacks. |
+| `PROVIDER_SCOPES.LYRICS` | `lyrics` | Providing plain or synced LRC lyrics for tracks. |
+| `PROVIDER_SCOPES.SONG_CONTEXT_MENU` | `song_context_menu` | Adding custom actions to song right-click menus. |
+| `PROVIDER_SCOPES.PLAYLIST_CONTEXT_MENU` | `playlist_context_menu` | Adding custom actions to playlist right-click menus. |
+| `PROVIDER_SCOPES.DATABASE_SONG_EVENTS` | `database_song_events` | Subscribing to local database song additions and removals. |
+| `PROVIDER_SCOPES.DATABASE_PLAYLIST_EVENTS` | `database_playlist_events` | Subscribing to local database playlist additions and removals. |
+| `PROVIDER_SCOPES.PLAYER_UI_EVENTS` | `player_ui_events` | Subscribing to player state, seek, and volume changes. |
+| `PROVIDER_SCOPES.PLAYER_DATA_EVENTS` | `player_data_events` | Subscribing to active track changes and queue updates. |
+| `PROVIDER_SCOPES.COVER_ART` | `cover_art` | Providing cover artwork URLs for songs, albums, and artists. |
+| `PROVIDER_SCOPES.PLAYER_PROVIDER` | `player_provider` | Controlling playback as a custom audio player engine. |
+| `PROVIDER_SCOPES.ANALYTICS` | `analytics` | Calling host listening history and top-artist/genre analytics APIs. |
+
+## Extension Events
+
+Each SDK exposes incoming extension events using idiomatic naming for its language: Rust splits events across trait methods (`Provider`, `Accounts`, `ContextMenu`, `PlayerEvents`, `DatabaseEvents`, `PreferenceEvents`, `PlayerProvider`), Go matches exported `PascalCase` methods on your registered struct, Python overrides `snake_case` methods on `Extension`, and TypeScript registers `camelCase` listeners via `api.on(...)`.
+
+<Tabs syncKey="lang">
+  <TabItem label="Rust">
+    | Trait & Method (`moosync_edk::api`) | Required `PROVIDER_SCOPES` | Purpose |
+    | :--- | :--- | :--- |
+    | `Provider::requested_search_result` | `SEARCH` | Return songs, albums, artists, and playlists matching `req.query`. |
+    | `Provider::requested_playlists` | `PLAYLISTS` | Return remote playlists available from this provider. |
+    | `Provider::requested_playlist_songs` | `PLAYLIST_SONGS` | Return paginated songs for `req.id` (`next_token`). |
+    | `Provider::requested_artist_songs` | `ARTIST_SONGS` | Return paginated songs for `req.artist`. |
+    | `Provider::requested_album_songs` | `ALBUM_SONGS` | Return paginated songs for `req.album`. |
+    | `Provider::requested_recommendations` | `RECOMMENDATIONS` | Return recommended tracks for the home view. |
+    | `Provider::playback_details_requested` | `PLAYBACK_DETAILS` | Resolve stream URL, duration, and cache key for `req.song`. |
+    | `Provider::requested_lyrics` | `LYRICS` | Return synced or plain `Lyrics` for `req.song`. |
+    | `Provider::requested_cover_art` | `COVER_ART` | Return artwork URLs for a song, album, or artist. |
+    | `Provider::scrobble` | `SCROBBLE` | Handle track scrobble notifications. |
+    | `Provider::requested_song_from_id` | *(Provider ID lookup)* | Fetch full `Song` metadata for a provider track ID. |
+    | `Provider::get_remote_url` | *(Provider URL lookup)* | Return canonical web URL for sharing a track. |
+    | `Provider::custom_request` | *(Custom `extension://`)* | Handle custom extension redirect or data requests. |
+    | `Accounts::perform_account_login` | `ACCOUNTS` | Start sign-in (`login_status = true`) or sign-out (`false`). |
+    | `Accounts::oauth_callback` | `ACCOUNTS` | Complete OAuth redirect or WebView login callback. |
+    | `ContextMenu::requested_song_context_menu` | `SONG_CONTEXT_MENU` | Return a custom right-click menu item for songs. |
+    | `ContextMenu::requested_playlist_context_menu` | `PLAYLIST_CONTEXT_MENU` | Return a custom right-click menu item for a playlist. |
+    | `ContextMenu::context_menu_action` | `SONG_CONTEXT_MENU` / `PLAYLIST_CONTEXT_MENU` | Execute a clicked custom context menu `action_id`. |
+    | `PlayerEvents::song_changed` | `PLAYER_DATA_EVENTS` | Active playing track changed. |
+    | `PlayerEvents::song_queue_changed` | `PLAYER_DATA_EVENTS` | Playback queue list or order changed. |
+    | `PlayerEvents::player_state_changed` | `PLAYER_UI_EVENTS` | Player transitioned between play, pause, and stop. |
+    | `PlayerEvents::seeked` | `PLAYER_UI_EVENTS` | Playback position seeked to a new timestamp. |
+    | `PlayerEvents::volume_changed` | `PLAYER_UI_EVENTS` | Playback volume level changed. |
+    | `DatabaseEvents::song_added` / `song_removed` | `DATABASE_SONG_EVENTS` | Songs inserted into or removed from the host library. |
+    | `DatabaseEvents::playlist_added` / `playlist_removed` | `DATABASE_PLAYLIST_EVENTS` | Playlists created or deleted in the host library. |
+    | `PreferenceEvents::preference_changed` | *(Always delivered)* | One of this extension's preferences was updated by the user. |
+    | `PlayerProvider::can_play`, `player_load_track`, `player_play`, `player_pause`, `player_stop`, `player_seek`, `player_set_volume`, `player_set_audio_config`, `player_queue_next_track` | `PLAYER_PROVIDER` | Drive playback when acting as a custom audio player engine. |
+  </TabItem>
+
+  <TabItem label="Go">
+    | Interface & Method (`pkg/api`) | Required `PROVIDER_SCOPES` | Purpose |
+    | :--- | :--- | :--- |
+    | `Provider.RequestedSearchResult` | `SEARCH` | Return songs, albums, artists, and playlists matching `req.GetQuery()`. |
+    | `Provider.RequestedPlaylists` | `PLAYLISTS` | Return remote playlists available from this provider. |
+    | `Provider.RequestedPlaylistSongs` | `PLAYLIST_SONGS` | Return paginated songs for `req.GetId()`. |
+    | `Provider.RequestedArtistSongs` | `ARTIST_SONGS` | Return paginated songs for `req.GetArtist()`. |
+    | `Provider.RequestedAlbumSongs` | `ALBUM_SONGS` | Return paginated songs for `req.GetAlbum()`. |
+    | `Provider.RequestedRecommendations` | `RECOMMENDATIONS` | Return recommended tracks for the home view. |
+    | `Provider.PlaybackDetailsRequested` | `PLAYBACK_DETAILS` | Resolve stream URL, duration, and cache key for `req.GetSong()`. |
+    | `Provider.RequestedLyrics` | `LYRICS` | Return synced or plain `Lyrics` for `req.GetSong()`. |
+    | `Provider.RequestedCoverArt` | `COVER_ART` | Return artwork URLs for a song, album, or artist. |
+    | `Provider.Scrobble` | `SCROBBLE` | Handle track scrobble notifications. |
+    | `Provider.RequestedSongFromId` | *(Provider ID lookup)* | Fetch full `Song` metadata for a provider track ID. |
+    | `Provider.GetRemoteUrl` | *(Provider URL lookup)* | Return canonical web URL for sharing a track. |
+    | `Provider.CustomRequest` | *(Custom `extension://`)* | Handle custom extension redirect or data requests. |
+    | `Accounts.PerformAccountLogin` | `ACCOUNTS` | Start sign-in (`req.GetLoginStatus()`) or sign-out. |
+    | `Accounts.OauthCallback` | `ACCOUNTS` | Complete OAuth redirect or WebView login callback. |
+    | `ContextMenu.RequestedSongContextMenu` | `SONG_CONTEXT_MENU` | Return a custom right-click menu item for songs. |
+    | `ContextMenu.RequestedPlaylistContextMenu` | `PLAYLIST_CONTEXT_MENU` | Return a custom right-click menu item for a playlist. |
+    | `ContextMenu.ContextMenuAction` | `SONG_CONTEXT_MENU` / `PLAYLIST_CONTEXT_MENU` | Execute a clicked custom context menu `ActionId`. |
+    | `PlayerEvents.SongChanged` / `SongQueueChanged` | `PLAYER_DATA_EVENTS` | Active track or playback queue changed. |
+    | `PlayerEvents.PlayerStateChanged` / `Seeked` / `VolumeChanged` | `PLAYER_UI_EVENTS` | Play state, seek position, or volume changed. |
+    | `DatabaseEvents.SongAdded` / `SongRemoved` | `DATABASE_SONG_EVENTS` | Songs inserted into or removed from the host library. |
+    | `DatabaseEvents.PlaylistAdded` / `PlaylistRemoved` | `DATABASE_PLAYLIST_EVENTS` | Playlists created or deleted in the host library. |
+    | `PreferenceEvents.PreferenceChanged` | *(Always delivered)* | One of this extension's preferences was updated by the user. |
+    | `PlayerProvider.CanPlay`, `PlayerLoadTrack`, `PlayerPlay`, `PlayerPause`, `PlayerStop`, `PlayerSeek`, `PlayerSetVolume`, `PlayerSetAudioConfig`, `PlayerQueueNextTrack` | `PLAYER_PROVIDER` | Drive playback when acting as a custom audio player engine. |
+  </TabItem>
+
+  <TabItem label="Python">
+    | `Extension` Method (`moosync_edk`) | Required `PROVIDER_SCOPES` | Purpose |
+    | :--- | :--- | :--- |
+    | `requested_search_result(self, req)` | `SEARCH` | Return songs, albums, artists, and playlists matching `req.query`. |
+    | `requested_playlists(self, req)` | `PLAYLISTS` | Return remote playlists available from this provider. |
+    | `requested_playlist_songs(self, req)` | `PLAYLIST_SONGS` | Return paginated songs for `req.id`. |
+    | `requested_artist_songs(self, req)` | `ARTIST_SONGS` | Return paginated songs for `req.artist`. |
+    | `requested_album_songs(self, req)` | `ALBUM_SONGS` | Return paginated songs for `req.album`. |
+    | `requested_recommendations(self, req)` | `RECOMMENDATIONS` | Return recommended tracks for the home view. |
+    | `playback_details_requested(self, req)` | `PLAYBACK_DETAILS` | Resolve stream URL, duration, and cache key for `req.song`. |
+    | `requested_lyrics(self, req)` | `LYRICS` | Return synced or plain `Lyrics` for `req.song`. |
+    | `requested_cover_art(self, req)` | `COVER_ART` | Return artwork URLs for a song, album, or artist. |
+    | `scrobble(self, req)` | `SCROBBLE` | Handle track scrobble notifications. |
+    | `requested_song_from_id(self, req)` | *(Provider ID lookup)* | Fetch full `Song` metadata for a provider track ID. |
+    | `get_remote_url(self, req)` | *(Provider URL lookup)* | Return canonical web URL for sharing a track. |
+    | `custom_request(self, req)` | *(Custom `extension://`)* | Handle custom extension redirect or data requests. |
+    | `perform_account_login(self, req)` | `ACCOUNTS` | Start sign-in (`req.login_status == True`) or sign-out. |
+    | `oauth_callback(self, req)` | `ACCOUNTS` | Complete OAuth redirect or WebView login callback. |
+    | `requested_song_context_menu(self, req)` | `SONG_CONTEXT_MENU` | Return a custom right-click menu item for songs. |
+    | `requested_playlist_context_menu(self, req)` | `PLAYLIST_CONTEXT_MENU` | Return a custom right-click menu item for a playlist. |
+    | `context_menu_action(self, req)` | `SONG_CONTEXT_MENU` / `PLAYLIST_CONTEXT_MENU` | Execute a clicked custom context menu `action_id`. |
+    | `song_changed` / `song_queue_changed` | `PLAYER_DATA_EVENTS` | Active track or playback queue changed. |
+    | `player_state_changed` / `seeked` / `volume_changed` | `PLAYER_UI_EVENTS` | Play state, seek position, or volume changed. |
+    | `song_added` / `song_removed` | `DATABASE_SONG_EVENTS` | Songs inserted into or removed from the host library. |
+    | `playlist_added` / `playlist_removed` | `DATABASE_PLAYLIST_EVENTS` | Playlists created or deleted in the host library. |
+    | `preference_changed(self, req)` | *(Always delivered)* | One of this extension's preferences was updated by the user. |
+    | `can_play`, `player_load_track`, `player_play`, `player_pause`, `player_stop`, `player_seek`, `player_set_volume`, `player_set_audio_config`, `player_queue_next_track` | `PLAYER_PROVIDER` | Drive playback when acting as a custom audio player engine. |
+  </TabItem>
+
+  <TabItem label="TypeScript">
+    | `api.on(...)` Event (`wasm-extension-js`) | Required `PROVIDER_SCOPES` | Purpose |
+    | :--- | :--- | :--- |
+    | `"requestedSearchResult"` | `SEARCH` | Return songs, albums, artists, and playlists matching `req.query`. |
+    | `"requestedPlaylists"` | `PLAYLISTS` | Return remote playlists available from this provider. |
+    | `"requestedPlaylistSongs"` | `PLAYLIST_SONGS` | Return paginated songs for `req.id`. |
+    | `"requestedArtistSongs"` | `ARTIST_SONGS` | Return paginated songs for `req.artist`. |
+    | `"requestedAlbumSongs"` | `ALBUM_SONGS` | Return paginated songs for `req.album`. |
+    | `"requestedRecommendations"` | `RECOMMENDATIONS` | Return recommended tracks for the home view. |
+    | `"playbackDetailsRequested"` | `PLAYBACK_DETAILS` | Resolve stream URL, duration, and cache key for `req.song`. |
+    | `"requestedLyrics"` | `LYRICS` | Return synced or plain `Lyrics` for `req.song`. |
+    | `"requestedCoverArt"` | `COVER_ART` | Return artwork URLs for a song, album, or artist. |
+    | `"scrobble"` | `SCROBBLE` | Handle track scrobble notifications. |
+    | `"requestedSongFromId"` | *(Provider ID lookup)* | Fetch full `Song` metadata for a provider track ID. |
+    | `"getRemoteUrl"` | *(Provider URL lookup)* | Return canonical web URL for sharing a track. |
+    | `"customRequest"` | *(Custom `extension://`)* | Handle custom extension redirect or data requests. |
+    | `"performAccountLogin"` | `ACCOUNTS` | Start sign-in (`req.loginStatus === true`) or sign-out. |
+    | `"oauthCallback"` | `ACCOUNTS` | Complete OAuth redirect or WebView login callback. |
+    | `"requestedSongContextMenu"` | `SONG_CONTEXT_MENU` | Return a custom right-click menu item for songs. |
+    | `"requestedPlaylistContextMenu"` | `PLAYLIST_CONTEXT_MENU` | Return a custom right-click menu item for a playlist. |
+    | `"contextMenuAction"` | `SONG_CONTEXT_MENU` / `PLAYLIST_CONTEXT_MENU` | Execute a clicked custom context menu `actionId`. |
+    | `"songChanged"` / `"songQueueChanged"` | `PLAYER_DATA_EVENTS` | Active track or playback queue changed. |
+    | `"playerStateChanged"` / `"seeked"` / `"volumeChanged"` | `PLAYER_UI_EVENTS` | Play state, seek position, or volume changed. |
+    | `"songAdded"` / `"songRemoved"` | `DATABASE_SONG_EVENTS` | Songs inserted into or removed from the host library. |
+    | `"playlistAdded"` / `"playlistRemoved"` | `DATABASE_PLAYLIST_EVENTS` | Playlists created or deleted in the host library. |
+    | `"preferenceChanged"` | *(Always delivered)* | One of this extension's preferences was updated by the user. |
+    | `"canPlay"`, `"playerLoadTrack"`, `"playerPlay"`, `"playerPause"`, `"playerStop"`, `"playerSeek"`, `"playerSetVolume"`, `"playerSetAudioConfig"`, `"playerQueueNextTrack"` | `PLAYER_PROVIDER` | Drive playback when acting as a custom audio player engine. |
+  </TabItem>
+</Tabs>
+
+## Outgoing Host APIs
+
+Extensions can invoke these host methods at any time during `entry()` or inside an event handler:
+
+| Domain | Host RPCs | Required Permission / Scope |
+| :--- | :--- | :--- |
+| Library queries | `get_song`, `get_albums`, `get_artists`, `get_genres`, `get_playlists` | None |
+| Library mutations | `add_songs`, `remove_song`, `update_song`, `add_playlist`, `add_to_playlist` | None |
+| Player inspection | `get_current_song`, `get_player_state`, `get_volume`, `get_time`, `get_queue`, `notify_player_event` | None (`PLAYER_PROVIDER` for custom player events) |
+| Preferences & keyring | `get_preference`, `set_preference`, `get_secure`, `set_secure`, `register_user_preference`, `unregister_user_preference` | Scoped automatically to `package_name` |
+| Accounts & browser | `register_oauth`, `open_external_url`, `set_account`, `extensions_updated` | None |
+| Listening analytics | `get_analytics`, `get_top_artists`, `get_top_genres`, `get_listening_history` | `PROVIDER_SCOPES.ANALYTICS` |
+| System metadata | `system_time`, `get_app_version` | None |
+
+## SDK Helpers
+
+Select your language tab below to jump straight to the generated API documentation for HTTP, caching, child processes, local IPC sockets, WebSockets, LRC parsing, platform detection, and duration helpers.
+
+<Tabs syncKey="lang">
+  <TabItem label="Rust">
+    | Capability | Symbols in `moosync_edk` | API Reference |
+    | :--- | :--- | :--- |
+    | Host RPCs & Traits | `api::*` (`Extension`, `Provider`, `get_current_song`, ...) | <a href={`${base}rust/moosync_edk/api/index.html`}>`moosync_edk::api`</a> |
+    | Single & Batch HTTP | `http::get`, `http::request`, `http::batch_get`, `http::batch_request` | <a href={`${base}rust/moosync_edk/http/index.html`}>`moosync_edk::http`</a> |
+    | Protobuf Host Cache | `cache::get_cache`, `cache::set_cache`, `cache::set_cache_with_ttl` | <a href={`${base}rust/moosync_edk/cache/index.html`}>`moosync_edk::cache`</a> |
+    | Child Processes | `process::spawn_process`, `process::ChildProcess` | <a href={`${base}rust/moosync_edk/process/index.html`}>`moosync_edk::process`</a> |
+    | Local IPC Sockets | `socket::SocketClient::connect`, `socket::SocketClient` | <a href={`${base}rust/moosync_edk/socket/index.html`}>`moosync_edk::socket`</a> |
+    | WebSockets | `websocket::WebSocketClient`, `websocket::WebSocketMessage` | <a href={`${base}rust/moosync_edk/websocket/index.html`}>`moosync_edk::websocket`</a> |
+    | Platform Detection | `platform::get_platform`, `platform::PlatformInfo` | <a href={`${base}rust/moosync_edk/platform/index.html`}>`moosync_edk::platform`</a> |
+    | LRC & Durations | `lrc::parse_lrc`, `utils::duration_to_proto`, `utils::proto_to_duration` | <a href={`${base}rust/moosync_edk/lrc/index.html`}>`moosync_edk::lrc`</a> |
+  </TabItem>
+
+  <TabItem label="Go">
+    | Capability | Symbols in `pkg/api` | API Reference |
+    | :--- | :--- | :--- |
+    | Registration & `net/http` | `RegisterExtension`, `EnableHttp`, `DispatchMainCommand` | <a href={`${base}go/index.html#func-RegisterExtension`}>`api.RegisterExtension`</a> |
+    | Single & Batch HTTP | `HttpGet`, `DoHttpRequest`, `BatchHttpGet`, `BatchHttpRequestList` | <a href={`${base}go/index.html#type-HttpRequest`}>`api.HttpRequest`</a> |
+    | Protobuf Host Cache | `GetCache[T]`, `SetCache[T]` | <a href={`${base}go/index.html#func-GetCache`}>`api.GetCache`</a> |
+    | Child Processes | `SpawnProcess`, `ChildProcess` (`OnStdout`, `OnStderr`, `OnExit`, `Kill`) | <a href={`${base}go/index.html#type-ChildProcess`}>`api.ChildProcess`</a> |
+    | Local IPC Sockets | `ConnectSocket`, `SocketClient` | <a href={`${base}go/index.html#type-SocketClient`}>`api.SocketClient`</a> |
+    | WebSockets | `ConnectWebSocket`, `WebSocketClient`, `WebSocketMessage` | <a href={`${base}go/index.html#type-WebSocketClient`}>`api.WebSocketClient`</a> |
+    | Platform Detection | `GetPlatform`, `PlatformInfo` | <a href={`${base}go/index.html#type-PlatformInfo`}>`api.PlatformInfo`</a> |
+    | LRC & Durations | `ParseLrc`, `DurationToProto`, `ProtoToDuration` | <a href={`${base}go/index.html#func-ParseLrc`}>`api.ParseLrc`</a> |
+  </TabItem>
+
+  <TabItem label="Python">
+    | Capability | Symbols in `moosync_edk` | API Reference |
+    | :--- | :--- | :--- |
+    | Base Class & Host Client | `Extension`, `ExtensionApi`, `register_extension` | <a href={`${base}py/moosync_edk/generated_api.html`}>`moosync_edk.generated_api`</a> |
+    | Single & Batch HTTP | `http_get`, `http_request`, `http_batch_get`, `http_batch_request` | <a href={`${base}py/moosync_edk/http.html`}>`moosync_edk.http`</a> |
+    | Protobuf Host Cache | `get_cache`, `set_cache` | <a href={`${base}py/moosync_edk/cache.html`}>`moosync_edk.cache`</a> |
+    | Child Processes | `spawn_process`, `ChildProcess` (`on_stdout`, `on_stderr`, `on_exit`) | <a href={`${base}py/moosync_edk/process.html`}>`moosync_edk.process`</a> |
+    | Local IPC Sockets | `SocketClient.connect`, `SocketClient` | <a href={`${base}py/moosync_edk/socket.html`}>`moosync_edk.socket`</a> |
+    | WebSockets | `WebSocketClient`, `WebSocketMessage`, `WsCloseEvent` | <a href={`${base}py/moosync_edk/websocket.html`}>`moosync_edk.websocket`</a> |
+    | Platform Detection | `get_platform`, `PlatformInfo` | <a href={`${base}py/moosync_edk/platform.html`}>`moosync_edk.platform`</a> |
+    | LRC Lyrics Parser | `parse_lrc` | <a href={`${base}py/moosync_edk/lrc.html`}>`moosync_edk.lrc`</a> |
+  </TabItem>
+
+  <TabItem label="TypeScript">
+    | Capability | Symbols in `wasm-extension-js` | API Reference |
+    | :--- | :--- | :--- |
+    | API Client & Events | `getApi`, `on`, `registerExtension`, `handle_extension_command` | <a href={`${base}js/functions/getApi.html`}>`getApi()`</a> |
+    | Single & Batch HTTP | `fetch`, `batchFetch`, `BatchFetchResponse` | <a href={`${base}js/functions/batchFetch.html`}>`batchFetch()`</a> |
+    | Protobuf Host Cache | `getCache`, `setCache` | <a href={`${base}js/functions/getCache.html`}>`getCache()`</a> |
+    | Child Processes | `spawnProcess`, `ChildProcess` | <a href={`${base}js/classes/ChildProcess.html`}>`ChildProcess`</a> |
+    | Local IPC Sockets | `SocketClient.connect`, `SocketClient` | <a href={`${base}js/classes/SocketClient.html`}>`SocketClient`</a> |
+    | WebSockets | `WebSocketClient`, `WebSocketMessage`, `WsCloseEvent` | <a href={`${base}js/classes/WebSocketClient.html`}>`WebSocketClient`</a> |
+    | Platform Detection | `getPlatform`, `PlatformInfo` | <a href={`${base}js/functions/getPlatform.html`}>`getPlatform()`</a> |
+    | LRC & Durations | `parseLrc`, `durationToProto`, `protoToDuration` | <a href={`${base}js/functions/parseLrc.html`}>`parseLrc()`</a> |
+  </TabItem>
+</Tabs>

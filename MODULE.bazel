@@ -44,9 +44,15 @@ npm.npm_translate_lock(
     pnpm_lock = "//protos:pnpm-lock.yaml",
     verify_node_modules_ignored = "//:.bazelignore",
 )
-use_repo(npm, "proto_npm", "sdk_npm")
+npm.npm_translate_lock(
+    name = "docs_npm",
+    pnpm_lock = "//docs:pnpm-lock.yaml",
+    verify_node_modules_ignored = "//:.bazelignore",
+)
+use_repo(npm, "docs_npm", "proto_npm", "sdk_npm")
 
 node = use_extension("@rules_nodejs//nodejs:extensions.bzl", "node")
+node.toolchain(node_version = "22.14.0")
 use_repo(node, "nodejs_toolchains")
 
 pnpm = use_extension("@aspect_rules_js//npm:extensions.bzl", "pnpm")
@@ -111,17 +117,7 @@ filegroup(
     urls = ["https://github.com/WebAssembly/binaryen/releases/download/version_116/binaryen-version_116-x86_64-linux.tar.gz"],
 )
 
-http_archive(
-    name = "mdbook_admonish_tool",
-    build_file_content = """
-exports_files(["mdbook-admonish"])
-""",
-    integrity = "sha256-XRnsY3bGRiBCNfGXyROYz5WHPpbmEAmCE3ESBW2pb+Q=",
-    urls = ["https://github.com/tommilligan/mdbook-admonish/releases/download/v1.18.0/mdbook-admonish-v1.18.0-x86_64-unknown-linux-gnu.tar.gz"],
-)
-
 bazel_dep(name = "rules_rust", version = "0.75.0")
-bazel_dep(name = "rules_rust_mdbook", version = "0.75.0")
 
 single_version_override(
     module_name = "rules_rust",
@@ -207,26 +203,6 @@ sdk_wasm_crates.from_cargo(
     ],
 )
 use_repo(sdk_wasm_crates, "sdk_wasm_crates")
-
-host_crates = use_extension("@rules_rust//crate_universe:extensions.bzl", "crate", isolate = True)
-host_crates.annotation(
-    crate = "mdbook-tabs",
-    gen_binaries = ["mdbook-tabs"],
-)
-host_crates.from_cargo(
-    name = "host_crates",
-    cargo_lockfile = "//docs:Cargo.lock",
-    host_tools = "@mooync_edk_host_tools",
-    lockfile = "//:host_crates.lock",
-    manifests = ["//docs:Cargo.toml"],
-    supported_platform_triples = [
-        "x86_64-unknown-linux-gnu",
-        "aarch64-unknown-linux-gnu",
-        "x86_64-apple-darwin",
-        "aarch64-apple-darwin",
-    ],
-)
-use_repo(host_crates, "host_crates")
 
 register_toolchains("//prost_toolchain:prost_toolchain_wasi")
 

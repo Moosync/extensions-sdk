@@ -12,3 +12,6 @@ rust-project.json
 .bazelrc.user
 .bazelrc.local
 .aspect
+docs/node_modules
+docs/.astro
+docs/dist

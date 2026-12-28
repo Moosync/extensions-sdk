@@ -1,5 +1,10 @@
+/**
+ * Host operating system and CPU architecture reported by Moosync.
+ */
 export interface PlatformInfo {
+  /** Host OS name (for example `"linux"`, `"windows"`, `"macos"`, or `"android"`). */
   os: string;
+  /** Host CPU architecture (for example `"x86_64"` or `"aarch64"`). */
   arch: string;
 }
 

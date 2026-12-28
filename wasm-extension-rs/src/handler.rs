@@ -14,6 +14,8 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
+//! Extension registration and error types.
+
 use crate::api::Extension;
 pub use crate::generated_dispatcher::handle_command;
 use extism_pdk::FnResult;
@@ -23,6 +25,9 @@ thread_local!(
     static EXTENSION: RefCell<Option<Rc<dyn Extension>>> = RefCell::new(None);
 );
 
+/// Registers the extension instance that handles incoming host commands.
+///
+/// Call this once from your exported `init` function.
 #[tracing::instrument(level = "debug", skip(extension))]
 pub fn register_extension(extension: Box<dyn Extension>) -> FnResult<()> {
     EXTENSION.with(|ext| {
@@ -42,8 +47,10 @@ where
     }
 }
 
+/// Error type returned by Moosync SDK host calls and extension callbacks.
 #[derive(Debug)]
 pub enum MoosyncError {
+    /// Human-readable error message.
     String(String),
 }
 

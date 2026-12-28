@@ -14,6 +14,44 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
+//! Moosync Rust Extension Development Kit (`moosync_edk`).
+//!
+//! Write Moosync extensions as `#![no_main]` WebAssembly modules compiled for
+//! `wasm32-wasip1`. Implement every service trait from [`api`] on your struct
+//! and register it inside an exported `init` function:
+//!
+//! ```no_run
+//! #![no_main]
+//! use moosync_edk::api::*;
+//!
+//! struct MyExtension;
+//! impl Extension for MyExtension {}
+//! impl Provider for MyExtension {}
+//! impl Accounts for MyExtension {}
+//! impl ContextMenu for MyExtension {}
+//! impl PlayerEvents for MyExtension {}
+//! impl DatabaseEvents for MyExtension {}
+//! impl PreferenceEvents for MyExtension {}
+//! impl PlayerProvider for MyExtension {}
+//!
+//! #[unsafe(no_mangle)]
+//! pub extern "C" fn init() {
+//!     register_extension(Box::new(MyExtension)).unwrap();
+//! }
+//! ```
+//!
+//! Key modules:
+//! - [`api`]: Generated host RPC functions and guest service traits.
+//! - [`http`]: Single and parallel batch HTTP requests through the host.
+//! - [`cache`]: Host memory cache for protobuf messages with optional TTL.
+//! - [`process`]: Permitted child processes with streaming output callbacks.
+//! - [`socket`]: Host-mediated local IPC sockets.
+//! - [`websocket`]: Host-mediated WebSocket client connections.
+//! - [`platform`]: Host OS and CPU architecture detection.
+//! - [`lrc`]: Synchronized LRC lyric parsing.
+//! - [`utils`]: Duration conversion helpers.
+//! - [`preferences`]: Typed preference and keyring helpers.
+
 pub use extism_pdk::{config, error, info, log, warn};
 use extism_pdk::{plugin_fn, FnResult, Prost};
 
@@ -45,6 +83,7 @@ pub mod socket;
 pub mod utils;
 pub mod websocket;
 
+/// Re-exported protobuf message types and SDK handle/error types.
 pub mod types {
     pub use crate::api::MoosyncResult;
     pub use crate::handler::MoosyncError;
@@ -72,6 +111,9 @@ unsafe extern "C" {
     fn init();
 }
 
+/// Extism entrypoint invoked once by the host when loading the extension.
+///
+/// Calls the extension's exported `init` symbol to register its handler.
 #[tracing::instrument(level = "debug", skip())]
 #[plugin_fn]
 pub fn entry() -> FnResult<()> {
@@ -81,6 +123,8 @@ pub fn entry() -> FnResult<()> {
     Ok(())
 }
 
+/// Extism entrypoint that dispatches an incoming [`types::ExtensionCommand`]
+/// to the registered [`api::Extension`] implementation.
 #[tracing::instrument(level = "debug", skip())]
 #[plugin_fn]
 pub fn handle_extension_command(

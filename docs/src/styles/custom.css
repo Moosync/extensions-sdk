@@ -1,0 +1,306 @@
+/*
+ * Moosync default theme palette (from ui/slint/src/constants.slint):
+ *   primary:       #212121 (main page canvas)
+ *   secondary:     #282828 (elevated cards, tab bars, table headers, hover fills)
+ *   tertiary:      #151515 (sidebar, header, code editor background, inline code)
+ *   textPrimary:   #ffffff
+ *   textSecondary: #565656
+ *   textInverse:   #000000
+ *   accent:        #65cb88
+ *   statusWarn:    #fb923c
+ *   danger:        #e55353
+ */
+
+:root:not([data-theme="light"]) {
+  --sl-color-white: #ffffff;
+  --sl-color-gray-1: #e5e5e5;
+  --sl-color-gray-2: #c8c8c8;
+  --sl-color-gray-3: #9a9a9a;
+  --sl-color-gray-4: #565656;
+  --sl-color-gray-5: #333333;
+  --sl-color-gray-6: #282828;
+  --sl-color-black: #212121;
+
+  --sl-color-bg: #212121;
+  --sl-color-bg-nav: #151515;
+  --sl-color-bg-sidebar: #151515;
+  --sl-color-bg-inline-code: #151515;
+  --sl-color-bg-accent: #65cb88;
+
+  --sl-color-hairline: #333333;
+  --sl-color-hairline-light: #2e2e2e;
+  --sl-color-hairline-shade: #151515;
+
+  --sl-color-accent-low: #162b1f;
+  --sl-color-accent: #65cb88;
+  --sl-color-accent-high: #b8f0ca;
+
+  /* Match Expressive Code blocks and file-name tabs to Moosync's charcoal palette */
+  --ec-codeBg: #151515;
+  --ec-brdCol: #333333;
+  --ec-frm-edBg: #151515;
+  --ec-frm-edTabBarBg: #282828;
+  --ec-frm-edTabBarBrdCol: #333333;
+  --ec-frm-edTabBarBrdBtmCol: #333333;
+  --ec-frm-edActTabBg: #151515;
+  --ec-frm-edActTabFg: #ffffff;
+  --ec-frm-edActTabIndTopCol: #65cb88;
+  --ec-frm-edActTabBrdCol: #333333;
+  --ec-frm-trmBg: #151515;
+  --ec-frm-trmTtbBg: #282828;
+  --ec-frm-trmTtbFg: #e5e5e5;
+  --ec-frm-trmTtbBrdBtmCol: #333333;
+  --ec-frm-frameBoxShdCssVal: 0 6px 20px -10px rgba(0, 0, 0, 0.65);
+}
+
+:root[data-theme="light"] {
+  --sl-color-accent-low: #d6f5e0;
+  --sl-color-accent: #1f8a4c;
+  --sl-color-accent-high: #0f4c29;
+}
+
+/* Primary hero CTA matches Moosync accent + textInverse */
+:root:not([data-theme="light"]) a.sl-link-button.primary {
+  background: #65cb88;
+  border-color: #65cb88;
+  color: #000000;
+}
+
+:root:not([data-theme="light"]) a.sl-link-button.primary:hover {
+  background: #7ad699;
+  border-color: #7ad699;
+  color: #000000;
+}
+
+/* Tables with Moosync secondary header surface */
+.sl-markdown-content table {
+  display: table;
+  width: 100%;
+  font-size: 0.92rem;
+  border-collapse: separate;
+  border-spacing: 0;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1px solid var(--sl-color-hairline);
+}
+
+:root:not([data-theme="light"]) .sl-markdown-content table thead {
+  background: #282828;
+}
+
+:root:not([data-theme="light"]) .sl-markdown-content table tbody tr {
+  background: #1b1b1b;
+}
+
+:root:not([data-theme="light"]) .sl-markdown-content table tbody tr:nth-child(even) {
+  background: #181818;
+}
+
+:root[data-theme="light"] .sl-markdown-content table thead {
+  background: rgba(31, 138, 76, 0.1);
+}
+
+.sl-markdown-content th,
+.sl-markdown-content td {
+  vertical-align: top;
+}
+
+/* Inline PROVIDER_SCOPES.* badge pill in prose and tables */
+code.provider-scope-inline {
+  background-color: rgba(251, 146, 60, 0.16) !important;
+  border: 1px solid rgba(251, 146, 60, 0.52);
+  border-radius: 4px;
+  padding: 0.12rem 0.35rem;
+  font-weight: 600;
+  color: #fb923c;
+}
+
+:root[data-theme="light"] code.provider-scope-inline {
+  background-color: rgba(245, 158, 11, 0.16) !important;
+  border-color: rgba(180, 83, 9, 0.45);
+  color: #92400e;
+}
+
+/* Subtle clickable API type links inside syntax-highlighted code blocks */
+.expressive-code a.ec-type-link {
+  color: inherit !important;
+  text-decoration: none;
+}
+
+.expressive-code a.ec-type-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+/* Rounded code frames matching Moosync cards */
+.expressive-code .frame {
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1px solid var(--ec-brdCol);
+}
+
+/* Active tab accent styling */
+starlight-tabs [role="tab"][aria-selected="true"] {
+  color: var(--sl-color-accent-high);
+  border-bottom-color: var(--sl-color-accent);
+  background: rgba(101, 203, 136, 0.12);
+  border-radius: 8px 8px 0 0;
+}
+
+:root[data-theme="light"] starlight-tabs [role="tab"][aria-selected="true"] {
+  color: #0f4c29;
+  border-bottom-color: #1f8a4c;
+  background: rgba(31, 138, 76, 0.08);
+}
+
+/* Elevated Moosync cards for Starlight Card & CardGrid */
+.sl-markdown-content .card,
+.card-grid .card {
+  position: relative;
+  border-radius: 14px;
+  border: 1px solid #333333;
+  background: #282828;
+  overflow: hidden;
+  transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.sl-markdown-content .card::before,
+.card-grid .card::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 3px;
+  background: var(--sc-accent, #65cb88);
+  pointer-events: none;
+}
+
+.sl-markdown-content .card:hover,
+.card-grid .card:hover {
+  transform: translateY(-2px);
+  border-color: var(--sc-accent, #65cb88);
+  box-shadow: 0 10px 26px -14px rgba(0, 0, 0, 0.8);
+}
+
+.sl-markdown-content .card .icon,
+.card-grid .card .icon {
+  background: var(--sc-pill-bg, rgba(101, 203, 136, 0.14));
+  border-color: var(--sc-border, rgba(101, 203, 136, 0.35));
+  color: var(--sc-accent, #65cb88);
+  border-radius: 10px;
+}
+
+.card-grid .card:nth-child(4n + 1) {
+  --sc-accent: #65cb88;
+  --sc-pill-bg: rgba(101, 203, 136, 0.14);
+  --sc-border: rgba(101, 203, 136, 0.35);
+}
+
+.card-grid .card:nth-child(4n + 2) {
+  --sc-accent: #fb923c;
+  --sc-pill-bg: rgba(251, 146, 60, 0.14);
+  --sc-border: rgba(251, 146, 60, 0.35);
+}
+
+.card-grid .card:nth-child(4n + 3) {
+  --sc-accent: #38bdf8;
+  --sc-pill-bg: rgba(56, 189, 248, 0.14);
+  --sc-border: rgba(56, 189, 248, 0.35);
+}
+
+.card-grid .card:nth-child(4n + 4) {
+  --sc-accent: #65cb88;
+  --sc-pill-bg: rgba(101, 203, 136, 0.14);
+  --sc-border: rgba(101, 203, 136, 0.35);
+}
+
+:root[data-theme="light"] .sl-markdown-content .card,
+:root[data-theme="light"] .card-grid .card {
+  background: #ffffff;
+  border-color: #e2e8f0;
+  box-shadow: 0 2px 10px -4px rgba(15, 23, 42, 0.08);
+}
+
+:root[data-theme="light"] .card-grid .card:nth-child(4n + 1),
+:root[data-theme="light"] .card-grid .card:nth-child(4n + 4) {
+  --sc-accent: #1f8a4c;
+  --sc-pill-bg: rgba(31, 138, 76, 0.12);
+  --sc-border: rgba(31, 138, 76, 0.32);
+}
+
+:root[data-theme="light"] .card-grid .card:nth-child(4n + 2) {
+  --sc-accent: #ea580c;
+  --sc-pill-bg: rgba(249, 115, 22, 0.12);
+  --sc-border: rgba(249, 115, 22, 0.36);
+}
+
+:root[data-theme="light"] .card-grid .card:nth-child(4n + 3) {
+  --sc-accent: #0284c7;
+  --sc-pill-bg: rgba(14, 165, 233, 0.12);
+  --sc-border: rgba(14, 165, 233, 0.36);
+}
+
+/* Starlight LinkCard matching Moosync surfaces */
+.sl-link-card {
+  border-radius: 14px;
+  background: #282828;
+  border-color: #333333;
+  transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.sl-link-card:hover {
+  transform: translateY(-2px);
+  border-color: #65cb88;
+  box-shadow: 0 10px 24px -14px rgba(0, 0, 0, 0.8);
+}
+
+:root[data-theme="light"] .sl-link-card {
+  background: #ffffff;
+  border-color: #e2e8f0;
+  box-shadow: 0 2px 10px -4px rgba(15, 23, 42, 0.08);
+}
+
+/* Admonitions matching Moosync statusInfo (#65cb88), statusWarn (#fb923c), danger (#e55353) */
+.starlight-aside {
+  border-radius: 12px;
+  border: 1px solid #333333;
+  border-inline-start-width: 4px;
+  background: #282828;
+}
+
+.starlight-aside--note {
+  border-color: rgba(101, 203, 136, 0.28);
+  border-inline-start-color: #65cb88;
+  background: rgba(101, 203, 136, 0.08);
+}
+
+.starlight-aside--tip {
+  border-color: rgba(101, 203, 136, 0.32);
+  border-inline-start-color: #65cb88;
+  background: rgba(101, 203, 136, 0.1);
+}
+
+.starlight-aside--caution {
+  border-color: rgba(251, 146, 60, 0.34);
+  border-inline-start-color: #fb923c;
+  background: rgba(251, 146, 60, 0.1);
+}
+
+.starlight-aside--danger {
+  border-color: rgba(229, 83, 83, 0.36);
+  border-inline-start-color: #e55353;
+  background: rgba(229, 83, 83, 0.1);
+}
+
+:root[data-theme="light"] .starlight-aside--note,
+:root[data-theme="light"] .starlight-aside--tip {
+  border-inline-start-color: #1f8a4c;
+  background: rgba(31, 138, 76, 0.08);
+}
+
+:root[data-theme="light"] .starlight-aside--caution {
+  background: rgba(245, 158, 11, 0.1);
+}
+
+:root[data-theme="light"] .starlight-aside--danger {
+  background: rgba(229, 83, 83, 0.08);
+}

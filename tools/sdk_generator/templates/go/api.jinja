@@ -10,6 +10,7 @@ import (
 )
 
 {% for s in guest_services %}
+// {{ s.trait_name }} defines callbacks for {{ s.name }} events dispatched by the host.
 type {{ s.trait_name }} interface {
 {% for m in s.methods %}
 {% if m.doc %}

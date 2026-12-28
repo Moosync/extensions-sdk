@@ -1,6 +1,9 @@
 import { Duration } from "@bufbuild/protobuf";
 import { MainCommand, MainCommandResponse } from "./protos/extensions_pb.js";
 
+/**
+ * Sends a serialized `MainCommand` protobuf message to the host and returns the decoded response.
+ */
 export async function sendMainCommand(
   command: MainCommand,
 ): Promise<MainCommandResponse> {

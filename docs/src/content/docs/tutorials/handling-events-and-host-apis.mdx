@@ -1,0 +1,1215 @@
+---
+title: Handling Extension Events & Calling Host APIs
+description: Declare provider scopes in BUILD, implement handlers for every Moosync extension event, and call host APIs for playback, preferences, keyring storage, and caching.
+---
+
+import { Tabs, TabItem } from "@astrojs/starlight/components";
+import ExampleCode from "../../../components/ExampleCode.astro";
+
+Moosync only dispatches events to your extension when your `BUILD` file explicitly opts in through `scopes`. Pairing each `PROVIDER_SCOPES` declaration in `BUILD` with the matching callback in your source code lets your extension supply catalog search, playlists, playable streams, lyrics, cover art, account sign-in, context menus, scrobbling, or even a full custom playback engine.
+
+## Search and Catalog Events
+
+Catalog events let Moosync browse and search a remote music service as if it were part of the local library:
+
+- **`requested_search_result`** (`PROVIDER_SCOPES.SEARCH`): Runs when the user searches in Moosync and returns matching `songs`, `albums`, `artists`, and `playlists`.
+- **`requested_playlists`** (`PROVIDER_SCOPES.PLAYLISTS`) and **`requested_playlist_songs`** (`PROVIDER_SCOPES.PLAYLIST_SONGS`): List the user's remote playlists and fetch paginated tracks inside a selected playlist (`next_token`).
+- **`requested_artist_songs`** (`PROVIDER_SCOPES.ARTIST_SONGS`) and **`requested_album_songs`** (`PROVIDER_SCOPES.ALBUM_SONGS`): Fetch paginated tracks belonging to an artist or album.
+- **`requested_recommendations`** (`PROVIDER_SCOPES.RECOMMENDATIONS`): Populate home screen track recommendations.
+- **`requested_song_from_id`** and **`get_remote_url`**: Look up full `Song` metadata by provider track ID and return the canonical web URL for sharing.
+
+Notice how `PROVIDER_SCOPES.SEARCH` is added under `scopes` in the `BUILD` tab before implementing `requested_search_result` in the code tab:
+
+<Tabs syncKey="lang">
+  <TabItem label="Rust">
+    <Tabs>
+      <TabItem label="BUILD">
+        <ExampleCode file="rs/BUILD" lang="starlark" anchor="build_rule" />
+      </TabItem>
+      <TabItem label="src/lib.rs">
+        ```rust
+        impl Provider for SampleExtension {
+            // Triggered when PROVIDER_SCOPES.SEARCH is declared in BUILD
+            fn requested_search_result(
+                &self,
+                req: RequestedSearchResultRequest,
+            ) -> MoosyncResult<RequestedSearchResultResponse> {
+                Ok(RequestedSearchResultResponse {
+                    songs: vec![],
+                    albums: vec![],
+                    artists: vec![],
+                    playlists: vec![],
+                })
+            }
+
+            // Triggered when PROVIDER_SCOPES.PLAYLISTS is declared in BUILD
+            fn requested_playlists(
+                &self,
+                _req: RequestedPlaylistsRequest,
+            ) -> MoosyncResult<RequestedPlaylistsResponse> {
+                Ok(RequestedPlaylistsResponse { playlists: vec![] })
+            }
+
+            // Triggered when PROVIDER_SCOPES.PLAYLIST_SONGS is declared in BUILD
+            fn requested_playlist_songs(
+                &self,
+                req: RequestedPlaylistSongsRequest,
+            ) -> MoosyncResult<RequestedPlaylistSongsResponse> {
+                info!("Loading songs for playlist {}", req.id);
+                Ok(RequestedPlaylistSongsResponse {
+                    songs: vec![],
+                    next_token: None,
+                })
+            }
+
+            // Triggered for artist, album, recommendations, ID lookup, and share URLs
+            fn requested_artist_songs(&self, _req: RequestedArtistSongsRequest) -> MoosyncResult<RequestedArtistSongsResponse> {
+                Ok(RequestedArtistSongsResponse { songs: vec![], next_token: None })
+            }
+            fn requested_album_songs(&self, _req: RequestedAlbumSongsRequest) -> MoosyncResult<RequestedAlbumSongsResponse> {
+                Ok(RequestedAlbumSongsResponse { songs: vec![], next_token: None })
+            }
+            fn requested_recommendations(&self, _req: RequestedRecommendationsRequest) -> MoosyncResult<RequestedRecommendationsResponse> {
+                Ok(RequestedRecommendationsResponse { songs: vec![] })
+            }
+            fn requested_song_from_id(&self, _req: RequestedSongFromIdRequest) -> MoosyncResult<RequestedSongFromIdResponse> {
+                Ok(RequestedSongFromIdResponse { song: None })
+            }
+            fn get_remote_url(&self, _req: GetRemoteUrlRequest) -> MoosyncResult<GetRemoteUrlResponse> {
+                Ok(GetRemoteUrlResponse { url: "https://example.com/track/1".into() })
+            }
+        }
+        ```
+      </TabItem>
+    </Tabs>
+  </TabItem>
+
+  <TabItem label="Go">
+    <Tabs>
+      <TabItem label="BUILD">
+        <ExampleCode file="go/BUILD" lang="starlark" anchor="build_rule" />
+      </TabItem>
+      <TabItem label="main.go">
+        ```go
+        // Triggered when PROVIDER_SCOPES.SEARCH is declared in BUILD
+        func (s *SampleExtension) RequestedSearchResult(req *extensions.RequestedSearchResultRequest) (*extensions.RequestedSearchResultResponse, error) {
+        	return &extensions.RequestedSearchResultResponse{}, nil
+        }
+
+        // Triggered when PROVIDER_SCOPES.PLAYLISTS is declared in BUILD
+        func (s *SampleExtension) RequestedPlaylists(req *extensions.RequestedPlaylistsRequest) (*extensions.RequestedPlaylistsResponse, error) {
+        	return &extensions.RequestedPlaylistsResponse{}, nil
+        }
+
+        // Triggered when PROVIDER_SCOPES.PLAYLIST_SONGS is declared in BUILD
+        func (s *SampleExtension) RequestedPlaylistSongs(req *extensions.RequestedPlaylistSongsRequest) (*extensions.RequestedPlaylistSongsResponse, error) {
+        	api.LogInfo("Loading songs for playlist %s", req.GetId())
+        	return &extensions.RequestedPlaylistSongsResponse{}, nil
+        }
+
+        // Triggered for artist, album, recommendations, ID lookup, and share URLs
+        func (s *SampleExtension) RequestedArtistSongs(req *extensions.RequestedArtistSongsRequest) (*extensions.RequestedArtistSongsResponse, error) {
+        	return &extensions.RequestedArtistSongsResponse{}, nil
+        }
+        func (s *SampleExtension) RequestedAlbumSongs(req *extensions.RequestedAlbumSongsRequest) (*extensions.RequestedAlbumSongsResponse, error) {
+        	return &extensions.RequestedAlbumSongsResponse{}, nil
+        }
+        func (s *SampleExtension) RequestedRecommendations(req *extensions.RequestedRecommendationsRequest) (*extensions.RequestedRecommendationsResponse, error) {
+        	return &extensions.RequestedRecommendationsResponse{}, nil
+        }
+        func (s *SampleExtension) RequestedSongFromId(req *extensions.RequestedSongFromIdRequest) (*extensions.RequestedSongFromIdResponse, error) {
+        	return &extensions.RequestedSongFromIdResponse{}, nil
+        }
+        func (s *SampleExtension) GetRemoteUrl(req *extensions.GetRemoteUrlRequest) (*extensions.GetRemoteUrlResponse, error) {
+        	return &extensions.GetRemoteUrlResponse{Url: "https://example.com/track/1"}, nil
+        }
+        ```
+      </TabItem>
+    </Tabs>
+  </TabItem>
+
+  <TabItem label="Python">
+    <Tabs>
+      <TabItem label="BUILD">
+        <ExampleCode file="py/BUILD" lang="starlark" anchor="build_rule" />
+      </TabItem>
+      <TabItem label="main.py">
+        ```python
+        class CatalogExtension(Extension):
+            # Triggered when PROVIDER_SCOPES.SEARCH is declared in BUILD
+            def requested_search_result(self, req):
+                return extensions_pb2.RequestedSearchResultResponse()
+
+            # Triggered when PROVIDER_SCOPES.PLAYLISTS is declared in BUILD
+            def requested_playlists(self, req):
+                return extensions_pb2.RequestedPlaylistsResponse()
+
+            # Triggered when PROVIDER_SCOPES.PLAYLIST_SONGS is declared in BUILD
+            def requested_playlist_songs(self, req):
+                print(f"Loading songs for playlist {req.id}")
+                return extensions_pb2.RequestedPlaylistSongsResponse()
+
+            # Triggered for artist, album, recommendations, ID lookup, and share URLs
+            def requested_artist_songs(self, req):
+                return extensions_pb2.RequestedArtistSongsResponse()
+
+            def requested_album_songs(self, req):
+                return extensions_pb2.RequestedAlbumSongsResponse()
+
+            def requested_recommendations(self, req):
+                return extensions_pb2.RequestedRecommendationsResponse()
+
+            def requested_song_from_id(self, req):
+                return extensions_pb2.RequestedSongFromIdResponse()
+
+            def get_remote_url(self, req):
+                return extensions_pb2.GetRemoteUrlResponse(url="https://example.com/track/1")
+        ```
+      </TabItem>
+    </Tabs>
+  </TabItem>
+
+  <TabItem label="TypeScript">
+    <Tabs>
+      <TabItem label="BUILD">
+        <ExampleCode file="js/BUILD" lang="starlark" anchor="build_rule" />
+      </TabItem>
+      <TabItem label="src/index.ts">
+        ```ts
+        const api = getApi();
+
+        // Triggered when PROVIDER_SCOPES.SEARCH is declared in BUILD
+        api.on("requestedSearchResult", async (req) => {
+          return new RequestedSearchResultResponse();
+        });
+
+        // Triggered when PROVIDER_SCOPES.PLAYLISTS is declared in BUILD
+        api.on("requestedPlaylists", async () => new RequestedPlaylistsResponse());
+
+        // Triggered when PROVIDER_SCOPES.PLAYLIST_SONGS is declared in BUILD
+        api.on("requestedPlaylistSongs", async (req) => {
+          console.log("Loading songs for playlist", req.id);
+          return new RequestedPlaylistSongsResponse();
+        });
+
+        // Triggered for artist, album, recommendations, ID lookup, and share URLs
+        api.on("requestedArtistSongs", async () => new RequestedArtistSongsResponse());
+        api.on("requestedAlbumSongs", async () => new RequestedAlbumSongsResponse());
+        api.on("requestedRecommendations", async () => new RequestedRecommendationsResponse());
+        api.on("requestedSongFromId", async () => new RequestedSongFromIdResponse());
+        api.on("getRemoteUrl", async () => new GetRemoteUrlResponse({ url: "https://example.com/track/1" }));
+        ```
+      </TabItem>
+    </Tabs>
+  </TabItem>
+</Tabs>
+
+## Song Playback Stream, Lyrics, Cover Art, and Custom Requests
+
+When Moosync prepares to play or enrich a track, it calls these provider events:
+
+- **`playback_details_requested`** (`PROVIDER_SCOPES.PLAYBACK_DETAILS`): Resolves a track into a playable audio stream URL, duration, optional cache key, and optional expiration timestamp (`is_prefetch` tells you whether Moosync is pre-resolving an upcoming track).
+- **`requested_lyrics`** (`PROVIDER_SCOPES.LYRICS`): Returns plain or time-synced lyrics. Use the SDK's `parse_lrc` helper to turn `[MM:SS.xx]` LRC strings into a `Lyrics` protobuf automatically.
+- **`requested_cover_art`** (`PROVIDER_SCOPES.COVER_ART`): Supplies artwork URLs for a song, album, or artist.
+- **`custom_request`**: Handles extension-specific `extension://<package_name>/...` redirect or RPC URLs.
+
+<Tabs syncKey="lang">
+  <TabItem label="Rust">
+    <Tabs>
+      <TabItem label="BUILD">
+        ```starlark
+        rust_extension(
+            name = "media_ext",
+            srcs = ["src/lib.rs"],
+            package_name = "app.moosync.media_ext",
+            display_name = "Media Extension",
+            version = "0.1.0",
+            # Enable song playback streams, LRC lyrics, and cover art lookups
+            scopes = {
+                PROVIDER_SCOPES.PLAYBACK_DETAILS: "Resolve audio stream URLs for playback",
+                PROVIDER_SCOPES.LYRICS: "Provide synchronized LRC lyrics for active tracks",
+                PROVIDER_SCOPES.COVER_ART: "Fetch high-resolution album artwork",
+            },
+        )
+        ```
+      </TabItem>
+      <TabItem label="src/lib.rs">
+        ```rust
+        use std::time::Duration;
+        use moosync_edk::api::{duration_to_proto, parse_lrc, Provider};
+
+        impl Provider for MediaExtension {
+            // Resolve a direct audio stream URL and duration when playback starts
+            fn playback_details_requested(
+                &self,
+                _req: PlaybackDetailsRequestedRequest,
+            ) -> MoosyncResult<PlaybackDetailsRequestedResponse> {
+                Ok(PlaybackDetailsRequestedResponse {
+                    duration: Some(duration_to_proto(Duration::from_secs(215))),
+                    url: "https://cdn.example.com/audio/stream.mp3".into(),
+                    ..Default::default()
+                })
+            }
+
+            // Parse LRC timestamps into a synced Lyrics protobuf message
+            fn requested_lyrics(
+                &self,
+                _req: RequestedLyricsRequest,
+            ) -> MoosyncResult<RequestedLyricsResponse> {
+                let lyrics = parse_lrc("[00:12.50]First synced line\n[00:16.00]Second line").ok();
+                Ok(RequestedLyricsResponse { lyrics })
+            }
+
+            // Return high-res cover art URLs for the requested song/album/artist
+            fn requested_cover_art(
+                &self,
+                _req: RequestedCoverArtRequest,
+            ) -> MoosyncResult<RequestedCoverArtResponse> {
+                Ok(RequestedCoverArtResponse {
+                    cover_urls: vec!["https://cdn.example.com/covers/album.jpg".into()],
+                })
+            }
+
+            // Optional custom extension:// redirect or data handler
+            fn custom_request(&self, _req: CustomRequest) -> MoosyncResult<CustomRequestResponse> {
+                Ok(CustomRequestResponse::default())
+            }
+        }
+        ```
+      </TabItem>
+    </Tabs>
+  </TabItem>
+
+  <TabItem label="Go">
+    <Tabs>
+      <TabItem label="BUILD">
+        ```starlark
+        go_extension(
+            name = "media_ext",
+            srcs = ["main.go"],
+            package_name = "app.moosync.media_ext",
+            display_name = "Media Extension",
+            version = "0.1.0",
+            # Enable song playback streams, LRC lyrics, and cover art lookups
+            scopes = {
+                PROVIDER_SCOPES.PLAYBACK_DETAILS: "Resolve audio stream URLs for playback",
+                PROVIDER_SCOPES.LYRICS: "Provide synchronized LRC lyrics for active tracks",
+                PROVIDER_SCOPES.COVER_ART: "Fetch high-resolution album artwork",
+            },
+        )
+        ```
+      </TabItem>
+      <TabItem label="main.go">
+        ```go
+        // Resolve a direct audio stream URL and duration when playback starts
+        func (m *MediaExtension) PlaybackDetailsRequested(req *extensions.PlaybackDetailsRequestedRequest) (*extensions.PlaybackDetailsRequestedResponse, error) {
+        	return &extensions.PlaybackDetailsRequestedResponse{
+        		Duration: api.DurationToProto(215 * time.Second),
+        		Url:      "https://cdn.example.com/audio/stream.mp3",
+        	}, nil
+        }
+
+        // Parse LRC timestamps into a synced Lyrics protobuf message
+        func (m *MediaExtension) RequestedLyrics(req *extensions.RequestedLyricsRequest) (*extensions.RequestedLyricsResponse, error) {
+        	lyrics, _ := api.ParseLrc("[00:12.50]First synced line\n[00:16.00]Second line")
+        	return &extensions.RequestedLyricsResponse{Lyrics: lyrics}, nil
+        }
+
+        // Return high-res cover art URLs for the requested entity
+        func (m *MediaExtension) RequestedCoverArt(req *extensions.RequestedCoverArtRequest) (*extensions.RequestedCoverArtResponse, error) {
+        	return &extensions.RequestedCoverArtResponse{
+        		CoverUrls: []string{"https://cdn.example.com/covers/album.jpg"},
+        	}, nil
+        }
+
+        func (m *MediaExtension) CustomRequest(req *extensions.CustomRequest) (*extensions.CustomRequestResponse, error) {
+        	return &extensions.CustomRequestResponse{}, nil
+        }
+        ```
+      </TabItem>
+    </Tabs>
+  </TabItem>
+
+  <TabItem label="Python">
+    <Tabs>
+      <TabItem label="BUILD">
+        ```starlark
+        py_extension(
+            name = "media_ext",
+            srcs = ["main.py"],
+            main = "main.py",
+            package_name = "app.moosync.media_ext",
+            display_name = "Media Extension",
+            version = "0.1.0",
+            # Enable song playback streams, LRC lyrics, and cover art lookups
+            scopes = {
+                PROVIDER_SCOPES.PLAYBACK_DETAILS: "Resolve audio stream URLs for playback",
+                PROVIDER_SCOPES.LYRICS: "Provide synchronized LRC lyrics for active tracks",
+                PROVIDER_SCOPES.COVER_ART: "Fetch high-resolution album artwork",
+            },
+        )
+        ```
+      </TabItem>
+      <TabItem label="main.py">
+        ```python
+        from datetime import timedelta
+        from moosync_edk import Extension, duration_to_proto, parse_lrc
+
+        class MediaExtension(Extension):
+            # Resolve a direct audio stream URL and duration when playback starts
+            def playback_details_requested(self, req):
+                return extensions_pb2.PlaybackDetailsRequestedResponse(
+                    duration=duration_to_proto(timedelta(seconds=215)),
+                    url="https://cdn.example.com/audio/stream.mp3",
+                )
+
+            # Parse LRC timestamps into a synced Lyrics protobuf message
+            def requested_lyrics(self, req):
+                lyrics = parse_lrc("[00:12.50]First synced line\n[00:16.00]Second line")
+                return extensions_pb2.RequestedLyricsResponse(lyrics=lyrics)
+
+            # Return high-res cover art URLs for the requested entity
+            def requested_cover_art(self, req):
+                return extensions_pb2.RequestedCoverArtResponse(
+                    cover_urls=["https://cdn.example.com/covers/album.jpg"]
+                )
+
+            def custom_request(self, req):
+                return extensions_pb2.CustomRequestResponse()
+        ```
+      </TabItem>
+    </Tabs>
+  </TabItem>
+
+  <TabItem label="TypeScript">
+    <Tabs>
+      <TabItem label="BUILD">
+        ```starlark
+        js_extension(
+            name = "media_ext",
+            srcs = ["src/index.ts"],
+            package_name = "app.moosync.media_ext",
+            display_name = "Media Extension",
+            version = "0.1.0",
+            # Enable song playback streams, LRC lyrics, and cover art lookups
+            scopes = {
+                PROVIDER_SCOPES.PLAYBACK_DETAILS: "Resolve audio stream URLs for playback",
+                PROVIDER_SCOPES.LYRICS: "Provide synchronized LRC lyrics for active tracks",
+                PROVIDER_SCOPES.COVER_ART: "Fetch high-resolution album artwork",
+            },
+        )
+        ```
+      </TabItem>
+      <TabItem label="src/index.ts">
+        ```ts
+        import {
+          CustomRequestResponse,
+          PlaybackDetailsRequestedResponse,
+          RequestedCoverArtResponse,
+          RequestedLyricsResponse,
+          durationToProto,
+          getApi,
+          parseLrc,
+        } from "wasm-extension-js";
+
+        const api = getApi();
+
+        // Resolve a direct audio stream URL and duration when playback starts
+        api.on("playbackDetailsRequested", async () => {
+          return new PlaybackDetailsRequestedResponse({
+            duration: durationToProto(215_000),
+            url: "https://cdn.example.com/audio/stream.mp3",
+          });
+        });
+
+        // Parse LRC timestamps into a synced Lyrics protobuf message
+        api.on("requestedLyrics", async () => {
+          return new RequestedLyricsResponse({
+            lyrics: parseLrc("[00:12.50]First synced line\n[00:16.00]Second line"),
+          });
+        });
+
+        // Return high-res cover art URLs for the requested entity
+        api.on("requestedCoverArt", async () => {
+          return new RequestedCoverArtResponse({
+            coverUrls: ["https://cdn.example.com/covers/album.jpg"],
+          });
+        });
+
+        api.on("customRequest", async () => new CustomRequestResponse());
+        ```
+      </TabItem>
+    </Tabs>
+  </TabItem>
+</Tabs>
+
+## Account Login and OAuth Events
+
+Declare `PROVIDER_SCOPES.ACCOUNTS` when your extension signs users into a service. At startup, call `set_account` to register one or more account entries (each with its own `id`) and call `register_oauth` to bind a `moosync://<host>` deep-link callback route. Moosync then delivers two account events:
+
+- **`perform_account_login`**: Fired when the user clicks **Login** (`req.login_status == true`) or **Logout** (`req.login_status == false`). Depending on which fields you return, Moosync selects one of four login flows: **Embedded WebView Login** (`webview` set, capturing cookies, `localStorage`, or `IndexedDB`), **Pre-Login Extra Content** (`extra_content` Markdown shown in place of a browser), **Device Code / Quick Connect** (`url` + `device_code`), or **External Browser OAuth** (`url` only).
+- **`oauth_callback`**: Fired when a `moosync://<host>` deep link arrives, a user pastes a callback URL or code, a device-code prompt is confirmed, or an embedded WebView finishes. Exchange tokens or read `captured_keys`, save secrets with `set_secure`, update the account state with `set_account`, and optionally return post-login Markdown in `extra_content`.
+
+:::tip[Full Walkthrough]
+See [Accounts, OAuth & WebView Login](../accounts-and-oauth/) for complete examples of `set_account`, `register_oauth` deep linking, device-code login, WebView storage capture (`webview_keys`), and pre- or post-login Markdown `extra_content` with bundled images.
+:::
+
+<Tabs syncKey="lang">
+  <TabItem label="Rust">
+    <Tabs>
+      <TabItem label="BUILD">
+        ```starlark
+        scopes = {
+            # Required to display Login/Logout controls and receive OAuth callbacks
+            PROVIDER_SCOPES.ACCOUNTS: "Sign in to your account to sync playlists",
+        },
+        ```
+      </TabItem>
+      <TabItem label="src/lib.rs">
+        ```rust
+        impl Accounts for SampleExtension {
+            // Register your account with set_account() and route with register_oauth() in init()
+            fn perform_account_login(
+                &self,
+                req: PerformAccountLoginRequest,
+            ) -> MoosyncResult<PerformAccountLoginResponse> {
+                if req.login_status {
+                    // Return `url` (OAuth), `url` + `device_code`, `extra_content`, or `webview`
+                    return Ok(PerformAccountLoginResponse {
+                        url: "https://example.com/oauth/authorize?client_id=abc".into(),
+                        ..Default::default()
+                    });
+                }
+                Ok(PerformAccountLoginResponse::default())
+            }
+
+            // Receive deep-link/pasted callback_uri and any captured WebView storage keys
+            fn oauth_callback(&self, req: OauthCallbackRequest) -> MoosyncResult<OauthCallbackResponse> {
+                info!("Received OAuth callback URI: {}", req.callback_uri);
+                // Return optional post-login Markdown in extra_content, or None to close the modal
+                Ok(OauthCallbackResponse { extra_content: None })
+            }
+        }
+        ```
+      </TabItem>
+    </Tabs>
+  </TabItem>
+
+  <TabItem label="Go">
+    <Tabs>
+      <TabItem label="BUILD">
+        ```starlark
+        scopes = {
+            # Required to display Login/Logout controls and receive OAuth callbacks
+            PROVIDER_SCOPES.ACCOUNTS: "Sign in to your account to sync playlists",
+        },
+        ```
+      </TabItem>
+      <TabItem label="main.go">
+        ```go
+        // Register your account with api.SetAccount() and route with api.RegisterOauth() in entry()
+        func (s *SampleExtension) PerformAccountLogin(req *extensions.PerformAccountLoginRequest) (*extensions.PerformAccountLoginResponse, error) {
+        	if req.GetLoginStatus() {
+        		// Return Url (OAuth), Url + DeviceCode, ExtraContent, or Webview
+        		return &extensions.PerformAccountLoginResponse{
+        			Url: "https://example.com/oauth/authorize?client_id=abc",
+        		}, nil
+        	}
+        	return &extensions.PerformAccountLoginResponse{}, nil
+        }
+
+        // Receive deep-link/pasted callback_uri and any captured WebView storage keys
+        func (s *SampleExtension) OauthCallback(req *extensions.OauthCallbackRequest) (*extensions.OauthCallbackResponse, error) {
+        	api.LogInfo("Received OAuth callback URI: %s", req.GetCallbackUri())
+        	// Return optional post-login Markdown in ExtraContent, or nil to close the modal
+        	return &extensions.OauthCallbackResponse{}, nil
+        }
+        ```
+      </TabItem>
+    </Tabs>
+  </TabItem>
+
+  <TabItem label="Python">
+    <Tabs>
+      <TabItem label="BUILD">
+        ```starlark
+        scopes = {
+            # Required to display Login/Logout controls and receive OAuth callbacks
+            PROVIDER_SCOPES.ACCOUNTS: "Sign in to your account to sync playlists",
+        },
+        ```
+      </TabItem>
+      <TabItem label="main.py">
+        ```python
+        class AccountExtension(Extension):
+            # Register your account with set_account() and route with register_oauth() in entry()
+            def perform_account_login(self, req):
+                if req.login_status:
+                    # Return url (OAuth), url + device_code, extra_content, or webview
+                    return extensions_pb2.PerformAccountLoginResponse(
+                        url="https://example.com/oauth/authorize?client_id=abc"
+                    )
+                return extensions_pb2.PerformAccountLoginResponse()
+
+            # Receive deep-link/pasted callback_uri and any captured WebView storage keys
+            def oauth_callback(self, req):
+                print(f"Received OAuth callback URI: {req.callback_uri}")
+                # Return optional post-login Markdown in extra_content, or omit to close the modal
+                return extensions_pb2.OauthCallbackResponse()
+        ```
+      </TabItem>
+    </Tabs>
+  </TabItem>
+
+  <TabItem label="TypeScript">
+    <Tabs>
+      <TabItem label="BUILD">
+        ```starlark
+        scopes = {
+            # Required to display Login/Logout controls and receive OAuth callbacks
+            PROVIDER_SCOPES.ACCOUNTS: "Sign in to your account to sync playlists",
+        },
+        ```
+      </TabItem>
+      <TabItem label="src/index.ts">
+        ```ts
+        // Register your account with setAccount() and route with registerOauth() in entry()
+        api.on("performAccountLogin", async (req) => {
+          if (req.loginStatus) {
+            // Return url (OAuth), url + deviceCode, extraContent, or webview
+            return new PerformAccountLoginResponse({
+              url: "https://example.com/oauth/authorize?client_id=abc",
+            });
+          }
+          return new PerformAccountLoginResponse();
+        });
+
+        // Receive deep-link/pasted callbackUri and any captured WebView storage keys
+        api.on("oauthCallback", async (req) => {
+          console.log("Received OAuth callback URI:", req.callbackUri);
+          // Return optional post-login Markdown in extraContent, or omit to close the modal
+          return new OauthCallbackResponse();
+        });
+        ```
+      </TabItem>
+    </Tabs>
+  </TabItem>
+</Tabs>
+
+## Custom Context Menu Events
+
+Context menu scopes let your extension inject custom right-click actions on tracks and playlists:
+
+- **`requested_song_context_menu`** (`PROVIDER_SCOPES.SONG_CONTEXT_MENU`): Returns a custom menu label and `action_id` for the selected songs.
+- **`requested_playlist_context_menu`** (`PROVIDER_SCOPES.PLAYLIST_CONTEXT_MENU`): Returns a custom menu label and `action_id` for a selected playlist.
+- **`context_menu_action`**: Fired when the user clicks your menu item, passing back the `action_id` you registered.
+
+<Tabs syncKey="lang">
+  <TabItem label="Rust">
+    <Tabs>
+      <TabItem label="BUILD">
+        ```starlark
+        scopes = {
+            PROVIDER_SCOPES.SONG_CONTEXT_MENU: "Add Star Track action to song right-click menus",
+            PROVIDER_SCOPES.PLAYLIST_CONTEXT_MENU: "Add Sync Playlist action to playlist menus",
+        },
+        ```
+      </TabItem>
+      <TabItem label="src/lib.rs">
+        ```rust
+        impl ContextMenu for SampleExtension {
+            // Return a right-click action item for selected songs
+            fn requested_song_context_menu(
+                &self,
+                _req: RequestedSongContextMenuRequest,
+            ) -> MoosyncResult<RequestedSongContextMenuResponse> {
+                Ok(RequestedSongContextMenuResponse {
+                    menu: Some(ContextMenuReturnType {
+                        name: "Star on My Service".into(),
+                        icon: String::new(),
+                        action_id: "star_song".into(),
+                    }),
+                })
+            }
+
+            fn requested_playlist_context_menu(
+                &self,
+                _req: RequestedPlaylistContextMenuRequest,
+            ) -> MoosyncResult<RequestedPlaylistContextMenuResponse> {
+                Ok(RequestedPlaylistContextMenuResponse { menu: None })
+            }
+
+            // Fired when the user clicks one of your custom context menu items
+            fn context_menu_action(
+                &self,
+                req: ContextMenuActionRequest,
+            ) -> MoosyncResult<ContextMenuActionResponse> {
+                info!("Triggered context menu action: {}", req.action_id);
+                Ok(ContextMenuActionResponse {})
+            }
+        }
+        ```
+      </TabItem>
+    </Tabs>
+  </TabItem>
+
+  <TabItem label="Go">
+    <Tabs>
+      <TabItem label="BUILD">
+        ```starlark
+        scopes = {
+            PROVIDER_SCOPES.SONG_CONTEXT_MENU: "Add Star Track action to song right-click menus",
+            PROVIDER_SCOPES.PLAYLIST_CONTEXT_MENU: "Add Sync Playlist action to playlist menus",
+        },
+        ```
+      </TabItem>
+      <TabItem label="main.go">
+        ```go
+        // Return a right-click action item for selected songs
+        func (s *SampleExtension) RequestedSongContextMenu(req *extensions.RequestedSongContextMenuRequest) (*extensions.RequestedSongContextMenuResponse, error) {
+        	return &extensions.RequestedSongContextMenuResponse{
+        		Menu: &extensions.ContextMenuReturnType{
+        			Name:     "Star on My Service",
+        			ActionId: "star_song",
+        		},
+        	}, nil
+        }
+
+        func (s *SampleExtension) RequestedPlaylistContextMenu(req *extensions.RequestedPlaylistContextMenuRequest) (*extensions.RequestedPlaylistContextMenuResponse, error) {
+        	return &extensions.RequestedPlaylistContextMenuResponse{}, nil
+        }
+
+        // Fired when the user clicks one of your custom context menu items
+        func (s *SampleExtension) ContextMenuAction(req *extensions.ContextMenuActionRequest) (*extensions.ContextMenuActionResponse, error) {
+        	api.LogInfo("Triggered context menu action: %s", req.GetActionId())
+        	return &extensions.ContextMenuActionResponse{}, nil
+        }
+        ```
+      </TabItem>
+    </Tabs>
+  </TabItem>
+
+  <TabItem label="Python">
+    <Tabs>
+      <TabItem label="BUILD">
+        ```starlark
+        scopes = {
+            PROVIDER_SCOPES.SONG_CONTEXT_MENU: "Add Star Track action to song right-click menus",
+            PROVIDER_SCOPES.PLAYLIST_CONTEXT_MENU: "Add Sync Playlist action to playlist menus",
+        },
+        ```
+      </TabItem>
+      <TabItem label="main.py">
+        ```python
+        class MenuExtension(Extension):
+            # Return a right-click action item for selected songs
+            def requested_song_context_menu(self, req):
+                return extensions_pb2.RequestedSongContextMenuResponse(
+                    menu=extensions_pb2.ContextMenuReturnType(
+                        name="Star on My Service",
+                        action_id="star_song",
+                    )
+                )
+
+            def requested_playlist_context_menu(self, req):
+                return extensions_pb2.RequestedPlaylistContextMenuResponse()
+
+            # Fired when the user clicks one of your custom context menu items
+            def context_menu_action(self, req):
+                print(f"Triggered context menu action: {req.action_id}")
+                return extensions_pb2.ContextMenuActionResponse()
+        ```
+      </TabItem>
+    </Tabs>
+  </TabItem>
+
+  <TabItem label="TypeScript">
+    <Tabs>
+      <TabItem label="BUILD">
+        ```starlark
+        scopes = {
+            PROVIDER_SCOPES.SONG_CONTEXT_MENU: "Add Star Track action to song right-click menus",
+            PROVIDER_SCOPES.PLAYLIST_CONTEXT_MENU: "Add Sync Playlist action to playlist menus",
+        },
+        ```
+      </TabItem>
+      <TabItem label="src/index.ts">
+        ```ts
+        // Return a right-click action item for selected songs
+        api.on("requestedSongContextMenu", async () => {
+          return new RequestedSongContextMenuResponse({
+            menu: new ContextMenuReturnType({
+              name: "Star on My Service",
+              actionId: "star_song",
+            }),
+          });
+        });
+
+        api.on("requestedPlaylistContextMenu", async () => new RequestedPlaylistContextMenuResponse());
+
+        // Fired when the user clicks one of your custom context menu items
+        api.on("contextMenuAction", async (req) => {
+          console.log("Triggered context menu action:", req.actionId);
+          return new ContextMenuActionResponse();
+        });
+        ```
+      </TabItem>
+    </Tabs>
+  </TabItem>
+</Tabs>
+
+## Player, Scrobble, Database, and Preference Notifications
+
+Notification events fire asynchronously whenever playback, library contents, or extension settings change:
+
+- **`scrobble`** (`PROVIDER_SCOPES.SCROBBLE`): Fires once a playing track crosses Moosync's scrobble threshold.
+- **`song_changed`** and **`song_queue_changed`** (`PROVIDER_SCOPES.PLAYER_DATA_EVENTS`): Fired when the active track or queue list changes (ideal for Now Playing integrations or external status updates).
+- **`player_state_changed`**, **`seeked`**, and **`volume_changed`** (`PROVIDER_SCOPES.PLAYER_UI_EVENTS`): Fire on play/pause/stop transitions, timeline seeks, and volume changes.
+- **`song_added`** and **`song_removed`** (`PROVIDER_SCOPES.DATABASE_SONG_EVENTS`), plus **`playlist_added`** and **`playlist_removed`** (`PROVIDER_SCOPES.DATABASE_PLAYLIST_EVENTS`): Fired when items enter or leave the local SQLite database.
+- **`preference_changed`**: Always delivered when a user edits one of your registered extension preferences in Settings.
+
+<Tabs syncKey="lang">
+  <TabItem label="Rust">
+    <Tabs>
+      <TabItem label="BUILD">
+        ```starlark
+        scopes = {
+            PROVIDER_SCOPES.SCROBBLE: "Scrobble completed tracks to your profile",
+            PROVIDER_SCOPES.PLAYER_DATA_EVENTS: "Update Now Playing status on track change",
+            PROVIDER_SCOPES.PLAYER_UI_EVENTS: "Sync pause and seek state with Rich Presence",
+            PROVIDER_SCOPES.DATABASE_SONG_EVENTS: "React to local library song additions",
+            PROVIDER_SCOPES.DATABASE_PLAYLIST_EVENTS: "React to local playlist updates",
+        },
+        ```
+      </TabItem>
+      <TabItem label="src/lib.rs">
+        ```rust
+        impl PlayerEvents for SampleExtension {
+            // Requires PROVIDER_SCOPES.PLAYER_DATA_EVENTS
+            fn song_changed(&self, req: SongChangedRequest) -> MoosyncResult<()> {
+                info!("Now playing: {:?}", req.song);
+                Ok(())
+            }
+            fn song_queue_changed(&self, _req: SongQueueChangedRequest) -> MoosyncResult<()> { Ok(()) }
+
+            // Requires PROVIDER_SCOPES.PLAYER_UI_EVENTS
+            fn player_state_changed(&self, _req: PlayerStateChangedRequest) -> MoosyncResult<()> { Ok(()) }
+            fn seeked(&self, _req: SeekedRequest) -> MoosyncResult<()> { Ok(()) }
+            fn volume_changed(&self, _req: VolumeChangedRequest) -> MoosyncResult<()> { Ok(()) }
+        }
+
+        impl DatabaseEvents for SampleExtension {
+            // Requires PROVIDER_SCOPES.DATABASE_SONG_EVENTS / DATABASE_PLAYLIST_EVENTS
+            fn song_added(&self, _req: SongAddedRequest) -> MoosyncResult<()> { Ok(()) }
+            fn song_removed(&self, _req: SongRemovedRequest) -> MoosyncResult<()> { Ok(()) }
+            fn playlist_added(&self, _req: PlaylistAddedRequest) -> MoosyncResult<()> { Ok(()) }
+            fn playlist_removed(&self, _req: PlaylistRemovedRequest) -> MoosyncResult<()> { Ok(()) }
+        }
+
+        impl PreferenceEvents for SampleExtension {
+            // Delivered automatically whenever your extension's preferences change
+            fn preference_changed(&self, req: PreferenceChangedRequest) -> MoosyncResult<()> {
+                info!("Updated preference: {:?}", req.preference);
+                Ok(())
+            }
+        }
+        ```
+      </TabItem>
+    </Tabs>
+  </TabItem>
+
+  <TabItem label="Go">
+    <Tabs>
+      <TabItem label="BUILD">
+        ```starlark
+        scopes = {
+            PROVIDER_SCOPES.SCROBBLE: "Scrobble completed tracks to your profile",
+            PROVIDER_SCOPES.PLAYER_DATA_EVENTS: "Update Now Playing status on track change",
+            PROVIDER_SCOPES.PLAYER_UI_EVENTS: "Sync pause and seek state with Rich Presence",
+            PROVIDER_SCOPES.DATABASE_SONG_EVENTS: "React to local library song additions",
+            PROVIDER_SCOPES.DATABASE_PLAYLIST_EVENTS: "React to local playlist updates",
+        },
+        ```
+      </TabItem>
+      <TabItem label="main.go">
+        ```go
+        // Requires PROVIDER_SCOPES.PLAYER_DATA_EVENTS
+        func (s *SampleExtension) SongChanged(req *extensions.SongChangedRequest) error {
+        	api.LogInfo("Now playing song changed")
+        	return nil
+        }
+        func (s *SampleExtension) SongQueueChanged(req *extensions.SongQueueChangedRequest) error { return nil }
+
+        // Requires PROVIDER_SCOPES.PLAYER_UI_EVENTS
+        func (s *SampleExtension) PlayerStateChanged(req *extensions.PlayerStateChangedRequest) error { return nil }
+        func (s *SampleExtension) Seeked(req *extensions.SeekedRequest) error                         { return nil }
+        func (s *SampleExtension) VolumeChanged(req *extensions.VolumeChangedRequest) error           { return nil }
+
+        // Requires PROVIDER_SCOPES.DATABASE_SONG_EVENTS / DATABASE_PLAYLIST_EVENTS
+        func (s *SampleExtension) SongAdded(req *extensions.SongAddedRequest) error             { return nil }
+        func (s *SampleExtension) SongRemoved(req *extensions.SongRemovedRequest) error         { return nil }
+        func (s *SampleExtension) PlaylistAdded(req *extensions.PlaylistAddedRequest) error     { return nil }
+        func (s *SampleExtension) PlaylistRemoved(req *extensions.PlaylistRemovedRequest) error { return nil }
+
+        // Delivered automatically whenever your extension's preferences change
+        func (s *SampleExtension) PreferenceChanged(req *extensions.PreferenceChangedRequest) error {
+        	api.LogInfo("Updated preference key: %s", req.GetPreference().GetKey())
+        	return nil
+        }
+        ```
+      </TabItem>
+    </Tabs>
+  </TabItem>
+
+  <TabItem label="Python">
+    <Tabs>
+      <TabItem label="BUILD">
+        ```starlark
+        scopes = {
+            PROVIDER_SCOPES.SCROBBLE: "Scrobble completed tracks to your profile",
+            PROVIDER_SCOPES.PLAYER_DATA_EVENTS: "Update Now Playing status on track change",
+            PROVIDER_SCOPES.PLAYER_UI_EVENTS: "Sync pause and seek state with Rich Presence",
+            PROVIDER_SCOPES.DATABASE_SONG_EVENTS: "React to local library song additions",
+            PROVIDER_SCOPES.DATABASE_PLAYLIST_EVENTS: "React to local playlist updates",
+        },
+        ```
+      </TabItem>
+      <TabItem label="main.py">
+        ```python
+        class ListenerExtension(Extension):
+            # Requires PROVIDER_SCOPES.PLAYER_DATA_EVENTS
+            def song_changed(self, req):
+                print("Now playing song changed")
+
+            def song_queue_changed(self, req):
+                pass
+
+            # Requires PROVIDER_SCOPES.PLAYER_UI_EVENTS
+            def player_state_changed(self, req):
+                pass
+
+            def seeked(self, req):
+                pass
+
+            def volume_changed(self, req):
+                pass
+
+            # Requires PROVIDER_SCOPES.DATABASE_SONG_EVENTS / DATABASE_PLAYLIST_EVENTS
+            def song_added(self, req):
+                pass
+
+            def song_removed(self, req):
+                pass
+
+            def playlist_added(self, req):
+                pass
+
+            def playlist_removed(self, req):
+                pass
+
+            # Delivered automatically whenever your extension's preferences change
+            def preference_changed(self, req):
+                print(f"Updated preference key: {req.preference.key}")
+        ```
+      </TabItem>
+    </Tabs>
+  </TabItem>
+
+  <TabItem label="TypeScript">
+    <Tabs>
+      <TabItem label="BUILD">
+        ```starlark
+        scopes = {
+            PROVIDER_SCOPES.SCROBBLE: "Scrobble completed tracks to your profile",
+            PROVIDER_SCOPES.PLAYER_DATA_EVENTS: "Update Now Playing status on track change",
+            PROVIDER_SCOPES.PLAYER_UI_EVENTS: "Sync pause and seek state with Rich Presence",
+            PROVIDER_SCOPES.DATABASE_SONG_EVENTS: "React to local library song additions",
+            PROVIDER_SCOPES.DATABASE_PLAYLIST_EVENTS: "React to local playlist updates",
+        },
+        ```
+      </TabItem>
+      <TabItem label="src/index.ts">
+        ```ts
+        // Requires PROVIDER_SCOPES.PLAYER_DATA_EVENTS
+        api.on("songChanged", (req) => {
+          console.log("Now playing:", req.song?.song?.title);
+        });
+        api.on("songQueueChanged", () => {});
+
+        // Requires PROVIDER_SCOPES.PLAYER_UI_EVENTS
+        api.on("playerStateChanged", () => {});
+        api.on("seeked", () => {});
+        api.on("volumeChanged", () => {});
+
+        // Requires PROVIDER_SCOPES.DATABASE_SONG_EVENTS / DATABASE_PLAYLIST_EVENTS
+        api.on("songAdded", () => {});
+        api.on("songRemoved", () => {});
+        api.on("playlistAdded", () => {});
+        api.on("playlistRemoved", () => {});
+
+        // Delivered automatically whenever your extension's preferences change
+        api.on("preferenceChanged", (req) => {
+          console.log("Updated preference key:", req.preference?.key);
+        });
+        ```
+      </TabItem>
+    </Tabs>
+  </TabItem>
+</Tabs>
+
+## Custom Audio Player Engine (`PLAYER_PROVIDER`)
+
+Declaring `PROVIDER_SCOPES.PLAYER_PROVIDER` lets your extension handle song playback itself instead of relying on Moosync's built-in audio player. Before loading a track, Moosync queries `can_play` and delegates playback commands (`player_load_track`, `player_play`, `player_pause`, `player_stop`, `player_seek`, `player_set_volume`, `player_set_audio_config`, and `player_queue_next_track`) to your extension while receiving playback state and progress updates back through `notify_player_event`.
+
+<Tabs syncKey="lang">
+  <TabItem label="Rust">
+    ```rust title="src/lib.rs"
+    // Requires PROVIDER_SCOPES.PLAYER_PROVIDER in BUILD
+    impl PlayerProvider for CustomPlayerExtension {
+        // Return can_play = true only for tracks owned by this player engine
+        fn can_play(&self, req: CanPlayRequest) -> MoosyncResult<CanPlayResponse> {
+            let owned = req.song.and_then(|s| s.song).and_then(|i| i.id).unwrap_or_default().starts_with("my_player:");
+            Ok(CanPlayResponse { can_play: owned })
+        }
+
+        fn player_load_track(&self, _req: PlayerLoadTrackRequest) -> MoosyncResult<PlayerLoadTrackResponse> {
+            Ok(PlayerLoadTrackResponse {})
+        }
+        fn player_play(&self, _req: PlayerPlayRequest) -> MoosyncResult<PlayerPlayResponse> { Ok(PlayerPlayResponse {}) }
+        fn player_pause(&self, _req: PlayerPauseRequest) -> MoosyncResult<PlayerPauseResponse> { Ok(PlayerPauseResponse {}) }
+        fn player_stop(&self, _req: PlayerStopRequest) -> MoosyncResult<PlayerStopResponse> { Ok(PlayerStopResponse {}) }
+        fn player_seek(&self, _req: PlayerSeekRequest) -> MoosyncResult<PlayerSeekResponse> { Ok(PlayerSeekResponse {}) }
+        fn player_set_volume(&self, _req: PlayerSetVolumeRequest) -> MoosyncResult<PlayerSetVolumeResponse> { Ok(PlayerSetVolumeResponse {}) }
+        fn player_set_audio_config(&self, _req: PlayerSetAudioConfigRequest) -> MoosyncResult<PlayerSetAudioConfigResponse> { Ok(PlayerSetAudioConfigResponse {}) }
+        fn player_queue_next_track(&self, _req: PlayerQueueNextTrackRequest) -> MoosyncResult<PlayerQueueNextTrackResponse> { Ok(PlayerQueueNextTrackResponse {}) }
+    }
+    ```
+  </TabItem>
+
+  <TabItem label="Go">
+    ```go title="main.go"
+    // Requires PROVIDER_SCOPES.PLAYER_PROVIDER in BUILD
+    func (p *CustomPlayerExtension) CanPlay(req *extensions.CanPlayRequest) (*extensions.CanPlayResponse, error) {
+    	id := req.GetSong().GetSong().GetId()
+    	return &extensions.CanPlayResponse{CanPlay: strings.HasPrefix(id, "my_player:")}, nil
+    }
+    func (p *CustomPlayerExtension) PlayerLoadTrack(req *extensions.PlayerLoadTrackRequest) (*extensions.PlayerLoadTrackResponse, error) {
+    	return &extensions.PlayerLoadTrackResponse{}, nil
+    }
+    func (p *CustomPlayerExtension) PlayerPlay(req *extensions.PlayerPlayRequest) (*extensions.PlayerPlayResponse, error) {
+    	return &extensions.PlayerPlayResponse{}, nil
+    }
+    func (p *CustomPlayerExtension) PlayerPause(req *extensions.PlayerPauseRequest) (*extensions.PlayerPauseResponse, error) {
+    	return &extensions.PlayerPauseResponse{}, nil
+    }
+    func (p *CustomPlayerExtension) PlayerStop(req *extensions.PlayerStopRequest) (*extensions.PlayerStopResponse, error) {
+    	return &extensions.PlayerStopResponse{}, nil
+    }
+    func (p *CustomPlayerExtension) PlayerSeek(req *extensions.PlayerSeekRequest) (*extensions.PlayerSeekResponse, error) {
+    	return &extensions.PlayerSeekResponse{}, nil
+    }
+    func (p *CustomPlayerExtension) PlayerSetVolume(req *extensions.PlayerSetVolumeRequest) (*extensions.PlayerSetVolumeResponse, error) {
+    	return &extensions.PlayerSetVolumeResponse{}, nil
+    }
+    func (p *CustomPlayerExtension) PlayerSetAudioConfig(req *extensions.PlayerSetAudioConfigRequest) (*extensions.PlayerSetAudioConfigResponse, error) {
+    	return &extensions.PlayerSetAudioConfigResponse{}, nil
+    }
+    func (p *CustomPlayerExtension) PlayerQueueNextTrack(req *extensions.PlayerQueueNextTrackRequest) (*extensions.PlayerQueueNextTrackResponse, error) {
+    	return &extensions.PlayerQueueNextTrackResponse{}, nil
+    }
+    ```
+  </TabItem>
+
+  <TabItem label="Python">
+    ```python title="main.py"
+    # Requires PROVIDER_SCOPES.PLAYER_PROVIDER in BUILD
+    class CustomPlayerExtension(Extension):
+        def can_play(self, req):
+            track_id = req.song.song.id if (req.song and req.song.song) else ""
+            return extensions_pb2.CanPlayResponse(can_play=track_id.startswith("my_player:"))
+
+        def player_load_track(self, req):
+            return extensions_pb2.PlayerLoadTrackResponse()
+
+        def player_play(self, req):
+            return extensions_pb2.PlayerPlayResponse()
+
+        def player_pause(self, req):
+            return extensions_pb2.PlayerPauseResponse()
+
+        def player_stop(self, req):
+            return extensions_pb2.PlayerStopResponse()
+
+        def player_seek(self, req):
+            return extensions_pb2.PlayerSeekResponse()
+
+        def player_set_volume(self, req):
+            return extensions_pb2.PlayerSetVolumeResponse()
+
+        def player_set_audio_config(self, req):
+            return extensions_pb2.PlayerSetAudioConfigResponse()
+
+        def player_queue_next_track(self, req):
+            return extensions_pb2.PlayerQueueNextTrackResponse()
+    ```
+  </TabItem>
+
+  <TabItem label="TypeScript">
+    ```ts title="src/index.ts"
+    // Requires PROVIDER_SCOPES.PLAYER_PROVIDER in BUILD
+    api.on("canPlay", async (req) => {
+      const id = req.song?.song?.id ?? "";
+      return new CanPlayResponse({ canPlay: id.startsWith("my_player:") });
+    });
+    api.on("playerLoadTrack", async () => new PlayerLoadTrackResponse());
+    api.on("playerPlay", async () => new PlayerPlayResponse());
+    api.on("playerPause", async () => new PlayerPauseResponse());
+    api.on("playerStop", async () => new PlayerStopResponse());
+    api.on("playerSeek", async () => new PlayerSeekResponse());
+    api.on("playerSetVolume", async () => new PlayerSetVolumeResponse());
+    api.on("playerSetAudioConfig", async () => new PlayerSetAudioConfigResponse());
+    api.on("playerQueueNextTrack", async () => new PlayerQueueNextTrackResponse());
+    ```
+  </TabItem>
+</Tabs>
+
+## Calling Outgoing Host APIs
+
+Inside `entry()` or any event callback, your extension can call Moosync's host APIs to inspect active playback, persist encrypted tokens in the OS keyring (`set_secure` / `get_secure`), read user preferences (`get_preference`), or cache protobuf responses in memory (`set_cache` / `get_cache`).
+
+<Tabs syncKey="lang">
+  <TabItem label="Rust">
+    ```rust title="src/lib.rs"
+    use moosync_edk::{
+        api::{get_cache, get_current_song, set_cache_with_ttl, set_secure},
+        types::{GetCurrentSongRequest, PreferenceData, RequestedPlaylistsResponse, SetSecureRequest, Value, value},
+    };
+
+    pub fn sync_state() -> moosync_edk::MoosyncResult<()> {
+        // 1. Read the currently playing track from Moosync's player
+        let current = get_current_song(GetCurrentSongRequest {})?;
+        moosync_edk::info!("Current track: {:?}", current.song);
+
+        // 2. Store a secret token encrypted in the host OS keyring
+        set_secure(SetSecureRequest {
+            data: Some(PreferenceData {
+                key: "oauth_token".into(),
+                value: Some(Value {
+                    kind: Some(value::Kind::StringValue("secret_access_token".into())),
+                }),
+            }),
+        })?;
+
+        // 3. Cache a protobuf response in host memory for 300 seconds
+        let payload = RequestedPlaylistsResponse { playlists: vec![] };
+        set_cache_with_ttl("playlists:v1", &payload, Some(300))?;
+        let _cached: Option<RequestedPlaylistsResponse> = get_cache("playlists:v1")?;
+        Ok(())
+    }
+    ```
+  </TabItem>
+
+  <TabItem label="Go">
+    ```go title="main.go"
+    import (
+    	extensions "github.com/moosync/moosync/types/extensions"
+    	"google.golang.org/protobuf/types/known/structpb"
+    	"github.com/Moosync/extensions-sdk/wasm-extension-go/pkg/api"
+    )
+
+    func syncState() error {
+    	// 1. Read the currently playing track from Moosync's player
+    	current, err := api.GetCurrentSong(&extensions.GetCurrentSongRequest{})
+    	if err != nil {
+    		return err
+    	}
+    	api.LogInfo("Current track: %v", current.GetSong())
+
+    	// 2. Store a secret token encrypted in the host OS keyring
+    	_, err = api.SetSecure(&extensions.SetSecureRequest{
+    		Data: &extensions.PreferenceData{
+    			Key:   "oauth_token",
+    			Value: structpb.NewStringValue("secret_access_token"),
+    		},
+    	})
+    	if err != nil {
+    		return err
+    	}
+
+    	// 3. Cache a protobuf response in host memory for 300 seconds
+    	ttl := uint64(300)
+    	payload := &extensions.RequestedPlaylistsResponse{}
+    	if err := api.SetCache("playlists:v1", payload, &ttl); err != nil {
+    		return err
+    	}
+    	_, err = api.GetCache[*extensions.RequestedPlaylistsResponse]("playlists:v1")
+    	return err
+    }
+    ```
+  </TabItem>
+
+  <TabItem label="Python">
+    ```python title="main.py"
+    from google.protobuf.struct_pb2 import Value
+    from core.types.protos import extensions_pb2
+    from moosync_edk import get_cache, get_current_song, set_cache, set_secure
+
+    def sync_state():
+        # 1. Read the currently playing track from Moosync's player
+        current = get_current_song()
+        print(f"Current track: {current.song.song.title}")
+
+        # 2. Store a secret token encrypted in the host OS keyring
+        set_secure(
+            extensions_pb2.SetSecureRequest(
+                data=extensions_pb2.PreferenceData(
+                    key="oauth_token",
+                    value=Value(string_value="secret_access_token"),
+                )
+            )
+        )
+
+        # 3. Cache a protobuf response in host memory for 300 seconds
+        payload = extensions_pb2.RequestedPlaylistsResponse()
+        set_cache("playlists:v1", payload, ttl_seconds=300)
+        cached = get_cache("playlists:v1", extensions_pb2.RequestedPlaylistsResponse)
+    ```
+  </TabItem>
+
+  <TabItem label="TypeScript">
+    ```ts title="src/index.ts"
+    import {
+      PreferenceData,
+      RequestedPlaylistsResponse,
+      SetSecureRequest,
+      Value,
+      getApi,
+    } from "wasm-extension-js";
+
+    export async function syncState() {
+      const api = getApi();
+
+      // 1. Read the currently playing track from Moosync's player
+      const current = await api.getCurrentSong();
+      console.log("Current track:", current?.song?.song?.title);
+
+      // 2. Store a secret token encrypted in the host OS keyring
+      await api.setSecure(
+        new SetSecureRequest({
+          data: new PreferenceData({
+            key: "oauth_token",
+            value: new Value({
+              kind: { case: "stringValue", value: "secret_access_token" },
+            }),
+          }),
+        }),
+      );
+
+      // 3. Cache a protobuf response in host memory for 300 seconds
+      const payload = new RequestedPlaylistsResponse();
+      await api.setCache("playlists:v1", payload, 300);
+      const cached = await api.getCache("playlists:v1", RequestedPlaylistsResponse);
+    }
+    ```
+  </TabItem>
+</Tabs>

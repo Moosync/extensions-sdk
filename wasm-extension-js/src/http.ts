@@ -5,23 +5,43 @@ import {
 } from "./protos/extensions_pb.js";
 import { hostBatchHttpRequest } from "./generated_api.js";
 
+/**
+ * Describes one request inside a {@link batchFetch} call.
+ */
 export interface BatchFetchRequest {
+  /** Target URL. Its host must match `allowed_hosts` in the manifest. */
   url: string;
+  /** HTTP verb such as `"GET"` or `"POST"`. */
   method?: string;
+  /** Per-request HTTP headers. */
   headers?: Record<string, string>;
+  /** Optional raw or UTF-8 string request body. */
   body?: Uint8Array | string;
+  /** Optional per-request timeout in milliseconds. */
   timeoutMs?: number;
 }
 
+/**
+ * Shared defaults applied to every request in a {@link batchFetch} call.
+ */
 export interface BatchFetchOptions {
+  /** Headers merged into each request. Per-request headers win on conflicts. */
   headers?: Record<string, string>;
+  /** Default timeout in milliseconds when a request omits `timeoutMs`. */
   timeoutMs?: number;
 }
 
+/**
+ * Response object returned for each entry in {@link batchFetch}.
+ */
 export class BatchFetchResponse {
+  /** Numeric HTTP status code. */
   readonly status: number;
+  /** HTTP status reason phrase. */
   readonly statusText: string;
+  /** Response headers keyed by header name. */
   readonly headers: Record<string, string>;
+  /** Raw response body bytes. */
   readonly body: Uint8Array;
 
   constructor(resp: HttpResponse) {
@@ -31,19 +51,23 @@ export class BatchFetchResponse {
     this.body = resp.body;
   }
 
+  /** Returns `true` when `status` is in the 200-299 range. */
   get ok(): boolean {
     return this.status >= 200 && this.status < 300;
   }
 
+  /** Decodes the response body as UTF-8 text. */
   async text(): Promise<string> {
     return new TextDecoder().decode(this.body);
   }
 
+  /** Parses the response body as JSON. */
   async json<T = any>(): Promise<T> {
     const txt = await this.text();
     return JSON.parse(txt);
   }
 
+  /** Returns a copy of the raw body bytes as an `ArrayBufferLike`. */
   async arrayBuffer(): Promise<ArrayBufferLike> {
     return this.body.buffer.slice(
       this.body.byteOffset,

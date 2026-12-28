@@ -27,11 +27,11 @@ _platform_transition = transition(
     outputs = ["//command_line_option:platforms"],
 )
 
-def _platform_bundle_files_impl(ctx):
+def _platform_data_files_impl(ctx):
     return [DefaultInfo(files = depset(ctx.files.srcs))]
 
-platform_bundle_files = rule(
-    implementation = _platform_bundle_files_impl,
+platform_data_files = rule(
+    implementation = _platform_data_files_impl,
     attrs = {
         "srcs": attr.label_list(allow_files = True, cfg = _platform_transition),
         "target_platform": attr.string(default = ""),
@@ -84,7 +84,6 @@ def _package_single_variant(
         binaries,
         scopes,
         data,
-        bundle_files,
         signing_key,
         visibility,
         os_val = None,
@@ -100,7 +99,7 @@ def _package_single_variant(
         allowed_paths = allowed_paths,
         binaries = binaries,
         scopes = scopes,
-        data = data + bundle_files,
+        data = data,
         visibility = visibility,
         wasm_target = wasm_target,
         os = os_val,
@@ -111,7 +110,7 @@ def _package_single_variant(
     unpacked_name = variant_name + "_unpacked"
     native.filegroup(
         name = unpacked_name,
-        srcs = [wasm_target] + manifest_pb_targets + bundle_files,
+        srcs = [wasm_target] + manifest_pb_targets + data,
         visibility = visibility,
     )
 
@@ -132,7 +131,6 @@ def build_extension_packages(
         srcs = None,
         platforms = None,
         data = [],
-        bundle_files = [],
         display_name = None,
         package_name = None,
         version = None,
@@ -147,6 +145,7 @@ def build_extension_packages(
         arch = None,
         webview_keys = None):
     """Builds universal or multi-platform .msxt packages for an extension."""
+    effective_top_data = data if data else []
     if not platforms:
         wasm_target = compile_wasm_fn(name, srcs)
         unpacked, msxt = _package_single_variant(
@@ -160,8 +159,7 @@ def build_extension_packages(
             allowed_paths = allowed_paths,
             binaries = binaries,
             scopes = scopes,
-            data = data,
-            bundle_files = bundle_files,
+            data = effective_top_data,
             signing_key = signing_key,
             visibility = visibility,
             os_val = os,
@@ -177,7 +175,7 @@ def build_extension_packages(
 
     validate_platform_mutual_exclusion(platforms, {
         "srcs": srcs,
-        "bundle_files": bundle_files,
+        "data": effective_top_data,
         "binaries": binaries,
         "allowed_paths": allowed_paths,
         "allowed_hosts": allowed_hosts,
@@ -197,19 +195,19 @@ def build_extension_packages(
             fail("'srcs' must be specified either at top-level or in platforms['{}']".format(plat_key))
         wasm_target = shared_wasm if shared_wasm else compile_wasm_fn(variant_name, plat_srcs)
 
-        raw_bundle = plat_cfg.get("bundle_files", bundle_files)
+        raw_data = plat_cfg.get("data", effective_top_data)
         target_platform = _resolve_platform_target(plat_os, plat_arch, plat_cfg)
-        if raw_bundle and target_platform:
-            bundle_target = variant_name + "_bundle"
-            platform_bundle_files(
-                name = bundle_target,
-                srcs = raw_bundle,
+        if raw_data and target_platform:
+            data_target = variant_name + "_data"
+            platform_data_files(
+                name = data_target,
+                srcs = raw_data,
                 target_platform = target_platform,
                 visibility = ["//visibility:private"],
             )
-            effective_bundle = [":" + bundle_target]
+            effective_data = [":" + data_target]
         else:
-            effective_bundle = raw_bundle
+            effective_data = raw_data
 
         _, msxt = _package_single_variant(
             variant_name = variant_name,
@@ -222,8 +220,7 @@ def build_extension_packages(
             allowed_paths = plat_cfg.get("allowed_paths", allowed_paths),
             binaries = plat_cfg.get("binaries", binaries),
             scopes = scopes,
-            data = data,
-            bundle_files = effective_bundle,
+            data = effective_data,
             signing_key = signing_key,
             visibility = visibility,
             os_val = plat_os,

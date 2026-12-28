@@ -1,5 +1,6 @@
 wasm-extension-js/node_modules
 protos/node_modules
+docs/node_modules
 bazel-out
 bazel-bin
 bazel-testlogs

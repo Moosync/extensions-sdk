@@ -10,20 +10,23 @@ import (
 // ANCHOR: first_extension
 type SampleExtension struct{}
 
+// Export `entry` and register your extension struct once at startup
 //go:wasmexport entry
 func entry() {
 	extension := &SampleExtension{}
 	api.RegisterExtension(extension)
 }
 
+// Keep an empty main() so the Go WASI binary links cleanly
 func main() {}
 // ANCHOR_END: first_extension
 
 // ANCHOR: provider
+// Invoked by Moosync when PROVIDER_SCOPES.SEARCH is enabled in BUILD
 func (s *SampleExtension) RequestedSearchResult(req *extensions.RequestedSearchResultRequest) (*extensions.RequestedSearchResultResponse, error) {
 	api.LogInfo("Search called with query: %s", req.GetQuery())
 
-	url := "https://api.spotify.com/v1/search?q=" + req.GetQuery() + "&type=track"
+	url := "https://api.example.com/v1/search?q=" + req.GetQuery() + "&type=track"
 	resp, err := api.HttpGet(url, nil)
 	if err != nil {
 		return nil, err
@@ -42,6 +45,7 @@ func (s *SampleExtension) RequestedSearchResult(req *extensions.RequestedSearchR
 // ANCHOR_END: provider
 
 // ANCHOR: api_usage
+// Query Moosync host state for the currently playing song
 func (s *SampleExtension) Scrobble(req *extensions.ScrobbleRequest) error {
 	songResp, err := api.GetCurrentSong(&extensions.GetCurrentSongRequest{})
 	if err != nil {
@@ -53,42 +57,3 @@ func (s *SampleExtension) Scrobble(req *extensions.ScrobbleRequest) error {
 	return nil
 }
 // ANCHOR_END: api_usage
-
-// ANCHOR: http_usage
-func searchAndFetchDetails(query string) error {
-	url := "https://api.spotify.com/v1/search?q=" + query + "&type=track"
-	resp, err := api.HttpGet(url, nil)
-	if err != nil {
-		return err
-	}
-	if resp.OK() {
-		api.LogInfo("Search response: %s", resp.Text())
-	}
-
-	postReq := api.HttpRequest{
-		URL:       "https://api.spotify.com/v1/playlists",
-		Method:    "POST",
-		Headers:   map[string]string{"Authorization": "Bearer token123"},
-		Body:      []byte(`{"name":"My Playlist"}`),
-		TimeoutMs: 5000,
-	}
-	postResp, err := api.DoHttpRequest(postReq)
-	if err != nil {
-		return err
-	}
-	api.LogInfo("Create playlist status: %d", postResp.StatusCode)
-
-	trackURLs := []string{
-		"https://api.spotify.com/v1/tracks/1",
-		"https://api.spotify.com/v1/tracks/2",
-	}
-	resps, errs := api.BatchHttpGet(trackURLs, nil)
-	if len(errs) > 0 {
-		return errs[0]
-	}
-	for _, r := range resps {
-		api.LogInfo("Track status: %d", r.StatusCode)
-	}
-	return nil
-}
-// ANCHOR_END: http_usage

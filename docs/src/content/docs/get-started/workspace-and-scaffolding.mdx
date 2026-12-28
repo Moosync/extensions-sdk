@@ -1,0 +1,82 @@
+---
+title: Workspace & Scaffolding
+description: Clone moosync-exts and generate a ready-to-build extension skeleton in Rust, Go, Python, or TypeScript.
+---
+
+import { Tabs, TabItem } from "@astrojs/starlight/components";
+
+Most extensions live in [`moosync-exts`](https://github.com/Moosync/moosync-exts), Moosync's official extension repository, which comes preconfigured with Bazel toolchains, Moounit testing, and automated releases. This page walks you through cloning `moosync-exts` and generating a new extension skeleton so you can start writing code right away.
+
+:::note
+If you want to publish extensions from a standalone repository and run your own registry instead of contributing to `moosync-exts`, read [Creating Your Own Extension Repository](../../how-to/extension-repository/) after finishing the tutorials.
+:::
+
+## Clone the Workspace
+
+Clone `moosync-exts` and move into the repository directory:
+
+```bash title="Terminal"
+git clone https://github.com/Moosync/moosync-exts.git
+cd moosync-exts
+```
+
+## Scaffold a New Extension
+
+The SDK includes a `scaffold` generator that creates your extension folder, wires language dependencies into Bazel, sets up a local Moounit integration test, and initializes editor environments. Pick your preferred language tab below and run the command from the root of the workspace.
+
+<Tabs syncKey="lang">
+  <TabItem label="Rust">
+    ```bash title="Terminal"
+    # Generate a Rust extension in ./my_extension
+    bazel run @extensions_sdk//tools:scaffold -- \
+      --lang rs \
+      --name my_extension \
+      --display-name "My Extension" \
+      --package-name app.moosync.my_extension
+    ```
+  </TabItem>
+  <TabItem label="Go">
+    ```bash title="Terminal"
+    # Generate a Go extension in ./my_extension
+    bazel run @extensions_sdk//tools:scaffold -- \
+      --lang go \
+      --name my_extension \
+      --display-name "My Extension" \
+      --package-name app.moosync.my_extension
+    ```
+  </TabItem>
+  <TabItem label="Python">
+    ```bash title="Terminal"
+    # Generate a Python extension in ./my_extension (also creates my_extension/.venv)
+    bazel run @extensions_sdk//tools:scaffold -- \
+      --lang py \
+      --name my_extension \
+      --display-name "My Extension" \
+      --package-name app.moosync.my_extension
+    ```
+  </TabItem>
+  <TabItem label="TypeScript">
+    ```bash title="Terminal"
+    # Generate a TypeScript extension in ./my_extension (also runs pnpm install)
+    bazel run @extensions_sdk//tools:scaffold -- \
+      --lang ts \
+      --name my_extension \
+      --display-name "My Extension" \
+      --package-name app.moosync.my_extension
+    ```
+  </TabItem>
+</Tabs>
+
+Always pass `--package-name` in lowercase reverse-domain notation with at least three dot-separated segments (such as `app.moosync.my_extension`). Moosync validates that format at build time and uses it to isolate preferences, caches, and entity IDs.
+
+## Generated Workspace Layout
+
+Scaffolding creates your extension package and links it into the workspace dependency graph:
+
+| Path | What It Does |
+| :--- | :--- |
+| `my_extension/BUILD` | Declares your extension build rule (`rust_extension`, `go_extension`, `py_extension`, or `js_extension`) and its `moounit_test` target. |
+| `my_extension/my_extension.MODULE.bazel` | Holds per-extension third-party dependencies (Cargo crates, Go modules, npm packages, or pip wheels). |
+| `my_extension/test.py` | Starter Moounit integration test file that verifies your extension loads and exposes expected scopes. |
+| `dependencies.MODULE.bazel` | Root module include file automatically updated to link `//my_extension:my_extension.MODULE.bazel`. |
+| `<lang>.MODULE.bazel` | Language toolchain definitions included by `MODULE.bazel` when created in a fresh workspace. |

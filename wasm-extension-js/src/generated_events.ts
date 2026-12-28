@@ -82,6 +82,9 @@ import {
 import { WebSocketClient } from "./websocket.js";
 import { ChildProcess } from "./process.js";
 
+/**
+ * Guest service interface for `ProviderService` callbacks dispatched by the host.
+ */
 export interface Provider {
   /**
    * Resolves playback streaming URL or resource location for a remote track.
@@ -137,6 +140,9 @@ export interface Provider {
   customRequest?(req: CustomRequest): Promise<CustomRequestResponse> | CustomRequestResponse;
 }
 
+/**
+ * Request and response type map for `ProviderService` events registered with `on()`.
+ */
 export interface ProviderEvents {
   /**
    * Resolves playback streaming URL or resource location for a remote track.
@@ -231,6 +237,9 @@ export interface ProviderEvents {
   };
 }
 
+/**
+ * Guest service interface for `AccountsService` callbacks dispatched by the host.
+ */
 export interface Accounts {
   /**
    * Initiates user login or credentials prompt for extension account.
@@ -242,6 +251,9 @@ export interface Accounts {
   oauthCallback?(req: OauthCallbackRequest): Promise<OauthCallbackResponse> | OauthCallbackResponse;
 }
 
+/**
+ * Request and response type map for `AccountsService` events registered with `on()`.
+ */
 export interface AccountsEvents {
   /**
    * Initiates user login or credentials prompt for extension account.
@@ -259,6 +271,9 @@ export interface AccountsEvents {
   };
 }
 
+/**
+ * Guest service interface for `ContextMenuService` callbacks dispatched by the host.
+ */
 export interface ContextMenu {
   /**
    * Provides custom contextual menu items for a selected song.
@@ -274,6 +289,9 @@ export interface ContextMenu {
   contextMenuAction?(req: ContextMenuActionRequest): Promise<ContextMenuActionResponse> | ContextMenuActionResponse;
 }
 
+/**
+ * Request and response type map for `ContextMenuService` events registered with `on()`.
+ */
 export interface ContextMenuEvents {
   /**
    * Provides custom contextual menu items for a selected song.
@@ -298,6 +316,9 @@ export interface ContextMenuEvents {
   };
 }
 
+/**
+ * Guest service interface for `PlayerEventsService` callbacks dispatched by the host.
+ */
 export interface PlayerEvents {
   /**
    * Notified when the playback queue order or track list changes.
@@ -321,6 +342,9 @@ export interface PlayerEvents {
   songChanged?(req: SongChangedRequest): Promise<void> | void;
 }
 
+/**
+ * Request and response type map for `PlayerEventsService` events registered with `on()`.
+ */
 export interface PlayerEventsEvents {
   /**
    * Notified when the playback queue order or track list changes.
@@ -359,6 +383,9 @@ export interface PlayerEventsEvents {
   };
 }
 
+/**
+ * Guest service interface for `DatabaseEventsService` callbacks dispatched by the host.
+ */
 export interface DatabaseEvents {
   /**
    * Notified when a new song is added to the host database.
@@ -378,6 +405,9 @@ export interface DatabaseEvents {
   playlistRemoved?(req: PlaylistRemovedRequest): Promise<void> | void;
 }
 
+/**
+ * Request and response type map for `DatabaseEventsService` events registered with `on()`.
+ */
 export interface DatabaseEventsEvents {
   /**
    * Notified when a new song is added to the host database.
@@ -409,6 +439,9 @@ export interface DatabaseEventsEvents {
   };
 }
 
+/**
+ * Guest service interface for `PreferenceEventsService` callbacks dispatched by the host.
+ */
 export interface PreferenceEvents {
   /**
    * Notified when an extension preference value is modified by user.
@@ -416,6 +449,9 @@ export interface PreferenceEvents {
   preferenceChanged?(req: PreferenceChangedRequest): Promise<void> | void;
 }
 
+/**
+ * Request and response type map for `PreferenceEventsService` events registered with `on()`.
+ */
 export interface PreferenceEventsEvents {
   /**
    * Notified when an extension preference value is modified by user.
@@ -426,6 +462,9 @@ export interface PreferenceEventsEvents {
   };
 }
 
+/**
+ * Guest service interface for `PlayerProviderService` callbacks dispatched by the host.
+ */
 export interface PlayerProvider {
   /**
    * Determines whether this player provider is capable of playing the given track.
@@ -465,6 +504,9 @@ export interface PlayerProvider {
   playerQueueNextTrack?(req: PlayerQueueNextTrackRequest): Promise<PlayerQueueNextTrackResponse> | PlayerQueueNextTrackResponse;
 }
 
+/**
+ * Request and response type map for `PlayerProviderService` events registered with `on()`.
+ */
 export interface PlayerProviderEvents {
   /**
    * Determines whether this player provider is capable of playing the given track.
@@ -531,12 +573,24 @@ export interface PlayerProviderEvents {
   };
 }
 
+/**
+ * Combined interface of every guest service implemented by an extension object.
+ */
 export interface Extension extends
   Provider,  Accounts,  ContextMenu,  PlayerEvents,  DatabaseEvents,  PreferenceEvents,  PlayerProvider{}
 
+/**
+ * Combined map of every incoming event name to its request and response types.
+ */
 export interface ExtensionEventMap extends
   ProviderEvents,  AccountsEvents,  ContextMenuEvents,  PlayerEventsEvents,  DatabaseEventsEvents,  PreferenceEventsEvents,  PlayerProviderEvents{}
 
+/**
+ * Routes SDK-managed internal events (such as WebSocket and child process events).
+ *
+ * Returns a response when the event was handled, or `undefined` to fall through
+ * to user callbacks.
+ */
 export async function handleInternalEvent(
   command: ExtensionCommand,
 ): Promise<ExtensionCommandResponse | undefined> {

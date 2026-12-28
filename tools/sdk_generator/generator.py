@@ -66,8 +66,11 @@ def format_doc(doc: str, style: str = "jsdoc", indent: int = 0, name: str = "") 
         lines = [f"{ind}/// {line}".rstrip() for line in doc.split("\n")]
         return "\n".join(lines)
     elif style == "godoc":
-        prefix = f"{name} " if name else ""
-        lines = [f"{ind}// {prefix}{line}".rstrip() for line in doc.split("\n")]
+        raw_lines = doc.split("\n")
+        lines = []
+        for idx, line in enumerate(raw_lines):
+            prefix = f"{name} " if (name and idx == 0) else ""
+            lines.append(f"{ind}// {prefix}{line}".rstrip())
         return "\n".join(lines)
     elif style == "pydoc":
         if "\n" not in doc:

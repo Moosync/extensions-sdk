@@ -1,0 +1,1335 @@
+---
+title: Accounts, OAuth & WebView Login
+description: Register extension accounts, implement OAuth with moosync:// deep linking, run device-code and embedded WebView storage-capture logins, and show pre- and post-login Markdown instructions.
+---
+
+import { Tabs, TabItem } from "@astrojs/starlight/components";
+
+Extensions that connect to a user's music library, streaming account, or self-hosted server can expose one or more sign-in entries inside Moosync's **Accounts** view. This guide explains how to register accounts with `set_account`, choose among Moosync's four authentication flows, wire up `moosync://` deep linking, capture cookies or browser storage in an embedded WebView, and display Markdown instructions before or after sign-in.
+
+## Overview & Account Lifecycle (`set_account`)
+
+Start by declaring `PROVIDER_SCOPES.ACCOUNTS` in your `BUILD` rule so Moosync enables account login controls and delivers `perform_account_login` and `oauth_callback` events to your extension. On startup (and again after every login or logout), call `set_account` with an `ExtensionAccountDetail` record describing the account button and its current state.
+
+You can register more than one account from the same extension by calling `set_account` with distinct `id` strings (for example `"main"` and `"secondary"`). When the user clicks a login or logout button, Moosync passes that exact `id` back in `PerformAccountLoginRequest.account_id`. Moosync automatically scopes `package_name` to your extension, and calling `set_account` with `logged_in = false` clears your extension's host memory cache automatically so stale user data does not linger after sign-out.
+
+<Tabs syncKey="lang">
+  <TabItem label="Rust">
+    <Tabs>
+      <TabItem label="BUILD">
+        ```starlark
+        load("@extensions_sdk//:defs.bzl", "PROVIDER_SCOPES", "rust_extension")
+
+        rust_extension(
+            name = "my_account_ext",
+            srcs = ["src/lib.rs"],
+            package_name = "app.moosync.my_account_ext",
+            display_name = "My Account Extension",
+            version = "0.1.0",
+            # Required so Moosync delivers login and OAuth callback events
+            scopes = {
+                PROVIDER_SCOPES.ACCOUNTS: "Sign in to sync your account and playlists",
+            },
+        )
+        ```
+      </TabItem>
+      <TabItem label="src/lib.rs">
+        ```rust
+        use moosync_edk::api::{self, MoosyncResult};
+        use moosync_edk::types::{
+            ExtensionAccountDetail, RegisterOauthRequest, SetAccountRequest,
+        };
+
+        pub fn register_startup_account(username: Option<String>) -> MoosyncResult<()> {
+            // Register an account card inside Moosync's Accounts view
+            api::set_account(SetAccountRequest {
+                account: Some(ExtensionAccountDetail {
+                    id: "primary".to_string(),
+                    package_name: String::new(), // Host fills in your package_name automatically
+                    name: "My Service".to_string(),
+                    bg_color: "#1db954".to_string(),
+                    icon: "assets/icon.png".to_string(),
+                    logged_in: username.is_some(),
+                    username,
+                }),
+            })?;
+
+            // Route moosync://myservice?... deep links to this extension
+            api::register_oauth(RegisterOauthRequest {
+                url: "myservice".to_string(),
+            })?;
+            Ok(())
+        }
+        ```
+      </TabItem>
+    </Tabs>
+  </TabItem>
+
+  <TabItem label="Go">
+    <Tabs>
+      <TabItem label="BUILD">
+        ```starlark
+        load("@extensions_sdk//:defs.bzl", "PROVIDER_SCOPES", "go_extension")
+
+        go_extension(
+            name = "my_account_ext",
+            srcs = ["main.go"],
+            package_name = "app.moosync.my_account_ext",
+            display_name = "My Account Extension",
+            version = "0.1.0",
+            # Required so Moosync delivers login and OAuth callback events
+            scopes = {
+                PROVIDER_SCOPES.ACCOUNTS: "Sign in to sync your account and playlists",
+            },
+        )
+        ```
+      </TabItem>
+      <TabItem label="main.go">
+        ```go
+        package main
+
+        import (
+        	"github.com/Moosync/extensions-sdk/wasm-extension-go/pkg/api"
+        	extensions "github.com/moosync/moosync/types/extensions"
+        )
+
+        func registerStartupAccount(username *string) error {
+        	loggedIn := username != nil && *username != ""
+
+        	// Register an account card inside Moosync's Accounts view
+        	_, err := api.SetAccount(&extensions.SetAccountRequest{
+        		Account: &extensions.ExtensionAccountDetail{
+        			Id:       "primary",
+        			Name:     "My Service",
+        			BgColor:  "#1db954",
+        			Icon:     "assets/icon.png",
+        			LoggedIn: loggedIn,
+        			Username: username,
+        		},
+        	})
+        	if err != nil {
+        		return err
+        	}
+
+        	// Route moosync://myservice?... deep links to this extension
+        	_, err = api.RegisterOauth(&extensions.RegisterOauthRequest{
+        		Url: "myservice",
+        	})
+        	return err
+        }
+        ```
+      </TabItem>
+    </Tabs>
+  </TabItem>
+
+  <TabItem label="Python">
+    <Tabs>
+      <TabItem label="BUILD">
+        ```starlark
+        load("@extensions_sdk//:defs.bzl", "PROVIDER_SCOPES", "py_extension")
+
+        py_extension(
+            name = "my_account_ext",
+            srcs = ["main.py"],
+            main = "main.py",
+            package_name = "app.moosync.my_account_ext",
+            display_name = "My Account Extension",
+            version = "0.1.0",
+            # Required so Moosync delivers login and OAuth callback events
+            scopes = {
+                PROVIDER_SCOPES.ACCOUNTS: "Sign in to sync your account and playlists",
+            },
+        )
+        ```
+      </TabItem>
+      <TabItem label="main.py">
+        ```python
+        from core.types.protos import extensions_pb2
+        from moosync_edk import ExtensionApi
+
+
+        def register_startup_account(username: str | None) -> None:
+            # Register an account card inside Moosync's Accounts view
+            ExtensionApi.set_account(
+                extensions_pb2.SetAccountRequest(
+                    account=extensions_pb2.ExtensionAccountDetail(
+                        id="primary",
+                        name="My Service",
+                        bg_color="#1db954",
+                        icon="assets/icon.png",
+                        logged_in=bool(username),
+                        username=username or "",
+                    )
+                )
+            )
+
+            # Route moosync://myservice?... deep links to this extension
+            ExtensionApi.register_oauth(
+                extensions_pb2.RegisterOauthRequest(url="myservice")
+            )
+        ```
+      </TabItem>
+    </Tabs>
+  </TabItem>
+
+  <TabItem label="TypeScript">
+    <Tabs>
+      <TabItem label="BUILD">
+        ```starlark
+        load("@extensions_sdk//:defs.bzl", "PROVIDER_SCOPES", "js_extension")
+
+        js_extension(
+            name = "my_account_ext",
+            srcs = ["src/index.ts"],
+            package_name = "app.moosync.my_account_ext",
+            display_name = "My Account Extension",
+            version = "0.1.0",
+            # Required so Moosync delivers login and OAuth callback events
+            scopes = {
+                PROVIDER_SCOPES.ACCOUNTS: "Sign in to sync your account and playlists",
+            },
+        )
+        ```
+      </TabItem>
+      <TabItem label="src/index.ts">
+        ```ts
+        import {
+          ExtensionAccountDetail,
+          RegisterOauthRequest,
+          SetAccountRequest,
+          getApi,
+        } from "wasm-extension-js";
+
+        export async function registerStartupAccount(username?: string): Promise<void> {
+          const api = getApi();
+
+          // Register an account card inside Moosync's Accounts view
+          await api.setAccount(
+            new SetAccountRequest({
+              account: new ExtensionAccountDetail({
+                id: "primary",
+                name: "My Service",
+                bgColor: "#1db954",
+                icon: "assets/icon.png",
+                loggedIn: Boolean(username),
+                username,
+              }),
+            }),
+          );
+
+          // Route moosync://myservice?... deep links to this extension
+          await api.registerOauth(
+            new RegisterOauthRequest({ url: "myservice" }),
+          );
+        }
+        ```
+      </TabItem>
+    </Tabs>
+  </TabItem>
+</Tabs>
+
+## The Four Login Flows
+
+When a user clicks **Login**, Moosync calls `perform_account_login` and inspects the returned `PerformAccountLoginResponse` to pick a login UI. The host evaluates these fields in strict precedence order from top to bottom:
+
+| Precedence | Fields Returned | Flow Selected | Host Behavior |
+| :--- | :--- | :--- | :--- |
+| 1 | `webview` is set | **Embedded WebView Login** | Shows a consent dialog listing the keys to capture, opens an embedded WebView at `url`, then calls `oauth_callback` with `captured_keys` and `callback_uri`. |
+| 2 | `extra_content` is non-empty (no `webview`) | **Pre-Login Extra Content Modal** | Renders your Markdown directly in a modal instead of opening a browser. Ideal for settings-based API key or password logins and missing-credentials guidance. |
+| 3 | `url` and `device_code` are set | **Device Code / Quick Connect Login** | Opens `url` in the system browser if non-empty, shows a **Device Login** modal with the copyable `device_code`, and calls `oauth_callback` when the user confirms. |
+| 4 | `url` only | **External Browser OAuth** | Opens `url` in the system browser and waits for a `moosync://<host>` deep link or pasted callback code, then calls `oauth_callback`. |
+
+## External Browser OAuth & Deep Linking (`moosync://`)
+
+Standard OAuth 2.0 providers redirect users back to your app after they approve access in the browser. Moosync handles both automatic OS deep links and manual code pasting so login works across desktop and Android:
+
+1. **Register your callback host at startup**: Call `register_oauth` with a host string such as `"myservice"` (or `"moosync://myservice"`). Moosync strips any `moosync://` prefix and slashes and indexes the route by its host segment. You can call `register_oauth` more than once if you need to support an alias or legacy callback host.
+2. **Configure your provider's Redirect URI**: Point the OAuth provider to `moosync://myservice`, or to an HTTPS redirector page (such as `https://moosync.app/myservice`) that redirects the browser to `moosync://myservice?code=...`.
+3. **Receive the automatic deep link**: On desktop and Android, the OS protocol handler passes incoming `moosync://myservice?code=...` URLs straight to Moosync. The host matches the `myservice` route and invokes your `oauth_callback` handler with `callback_uri` set to the full URL and `captured_keys` empty.
+4. **Manual paste fallback**: If the OS does not open the deep link automatically, the user can paste the callback into the **Account Login** modal. Full `moosync://`, `http://`, or `https://` URLs are passed through verbatim. Query strings (`?code=...`), `code=...` pairs, and raw authorization codes are automatically wrapped into `moosync://<registered_host>?code=<input>` before calling `oauth_callback`.
+5. **Exchange tokens and handle logout**: Inside `oauth_callback`, parse the authorization code from `callback_uri`, exchange it for tokens via the host HTTP runner, store the tokens with `set_secure`, and call `set_account` with `logged_in = true`. When the user clicks **Logout**, `perform_account_login` fires with `login_status = false`; delete your stored tokens and call `set_account` with `logged_in = false`.
+
+<Tabs syncKey="lang">
+  <TabItem label="Rust">
+    <Tabs>
+      <TabItem label="BUILD">
+        ```starlark
+        load("@extensions_sdk//:defs.bzl", "PROVIDER_SCOPES", "rust_extension")
+
+        rust_extension(
+            name = "oauth_ext",
+            srcs = ["src/lib.rs"],
+            package_name = "app.moosync.oauth_ext",
+            display_name = "OAuth Extension",
+            version = "0.1.0",
+            allowed_hosts = {
+                "auth.example.com": "Exchange OAuth authorization codes for access tokens",
+            },
+            scopes = {
+                PROVIDER_SCOPES.ACCOUNTS: "Sign in with OAuth to access your account",
+            },
+        )
+        ```
+      </TabItem>
+      <TabItem label="src/lib.rs">
+        ```rust
+        use moosync_edk::api::{self, Accounts, MoosyncResult};
+        use moosync_edk::types::{
+            OauthCallbackRequest, OauthCallbackResponse, PerformAccountLoginRequest,
+            PerformAccountLoginResponse, RegisterOauthRequest,
+        };
+
+        pub fn register_routes() -> MoosyncResult<()> {
+            // Multiple calls are supported if you keep a legacy callback host
+            api::register_oauth(RegisterOauthRequest {
+                url: "myservice".to_string(),
+            })?;
+            Ok(())
+        }
+
+        impl Accounts for MyExtension {
+            fn perform_account_login(
+                &self,
+                req: PerformAccountLoginRequest,
+            ) -> MoosyncResult<PerformAccountLoginResponse> {
+                if req.login_status {
+                    // Returning only `url` triggers External Browser OAuth
+                    return Ok(PerformAccountLoginResponse {
+                        url: "https://auth.example.com/authorize?client_id=abc&redirect_uri=moosync://myservice".into(),
+                        ..Default::default()
+                    });
+                }
+
+                // Logout: clear secrets and mark the account signed out
+                let _ = api::delete_secure("access_token");
+                register_startup_account(None)?;
+                Ok(PerformAccountLoginResponse::default())
+            }
+
+            fn oauth_callback(
+                &self,
+                req: OauthCallbackRequest,
+            ) -> MoosyncResult<OauthCallbackResponse> {
+                // `callback_uri` holds the deep link or normalized manual paste URL
+                let code = extract_query_param(&req.callback_uri, "code")
+                    .ok_or("Missing OAuth code in callback_uri")?;
+                let (token, username) = exchange_code_for_token(&code)?;
+
+                api::set_secure("access_token", &token)?;
+                register_startup_account(Some(username))?;
+                Ok(OauthCallbackResponse {
+                    extra_content: None,
+                })
+            }
+        }
+        ```
+      </TabItem>
+    </Tabs>
+  </TabItem>
+
+  <TabItem label="Go">
+    <Tabs>
+      <TabItem label="BUILD">
+        ```starlark
+        load("@extensions_sdk//:defs.bzl", "PROVIDER_SCOPES", "go_extension")
+
+        go_extension(
+            name = "oauth_ext",
+            srcs = ["main.go"],
+            package_name = "app.moosync.oauth_ext",
+            display_name = "OAuth Extension",
+            version = "0.1.0",
+            allowed_hosts = {
+                "auth.example.com": "Exchange OAuth authorization codes for access tokens",
+            },
+            scopes = {
+                PROVIDER_SCOPES.ACCOUNTS: "Sign in with OAuth to access your account",
+            },
+        )
+        ```
+      </TabItem>
+      <TabItem label="main.go">
+        ```go
+        package main
+
+        import (
+        	"errors"
+        	"net/url"
+
+        	"github.com/Moosync/extensions-sdk/wasm-extension-go/pkg/api"
+        	extensions "github.com/moosync/moosync/types/extensions"
+        )
+
+        func (m *MyExtension) PerformAccountLogin(req *extensions.PerformAccountLoginRequest) (*extensions.PerformAccountLoginResponse, error) {
+        	if req.GetLoginStatus() {
+        		// Returning only Url triggers External Browser OAuth
+        		return &extensions.PerformAccountLoginResponse{
+        			Url: "https://auth.example.com/authorize?client_id=abc&redirect_uri=moosync://myservice",
+        		}, nil
+        	}
+
+        	// Logout: clear secrets and mark the account signed out
+        	_ = api.DeleteSecure("access_token")
+        	_ = registerStartupAccount(nil)
+        	return &extensions.PerformAccountLoginResponse{}, nil
+        }
+
+        func (m *MyExtension) OauthCallback(req *extensions.OauthCallbackRequest) (*extensions.OauthCallbackResponse, error) {
+        	parsed, err := url.Parse(req.GetCallbackUri())
+        	if err != nil {
+        		return nil, err
+        	}
+        	code := parsed.Query().Get("code")
+        	if code == "" {
+        		return nil, errors.New("missing OAuth code in callback_uri")
+        	}
+
+        	token, username, err := exchangeCodeForToken(code)
+        	if err != nil {
+        		return nil, err
+        	}
+        	_ = api.SetSecure("access_token", token)
+        	_ = registerStartupAccount(&username)
+        	return &extensions.OauthCallbackResponse{}, nil
+        }
+        ```
+      </TabItem>
+    </Tabs>
+  </TabItem>
+
+  <TabItem label="Python">
+    <Tabs>
+      <TabItem label="BUILD">
+        ```starlark
+        load("@extensions_sdk//:defs.bzl", "PROVIDER_SCOPES", "py_extension")
+
+        py_extension(
+            name = "oauth_ext",
+            srcs = ["main.py"],
+            main = "main.py",
+            package_name = "app.moosync.oauth_ext",
+            display_name = "OAuth Extension",
+            version = "0.1.0",
+            allowed_hosts = {
+                "auth.example.com": "Exchange OAuth authorization codes for access tokens",
+            },
+            scopes = {
+                PROVIDER_SCOPES.ACCOUNTS: "Sign in with OAuth to access your account",
+            },
+        )
+        ```
+      </TabItem>
+      <TabItem label="main.py">
+        ```python
+        from urllib.parse import parse_qs, urlparse
+        from core.types.protos import extensions_pb2
+        from moosync_edk import Extension, ExtensionApi
+
+
+        class MyExtension(Extension):
+            def perform_account_login(self, req):
+                if req.login_status:
+                    # Returning only `url` triggers External Browser OAuth
+                    return extensions_pb2.PerformAccountLoginResponse(
+                        url="https://auth.example.com/authorize?client_id=abc&redirect_uri=moosync://myservice"
+                    )
+
+                # Logout: clear secrets and mark the account signed out
+                ExtensionApi.set_secure_value("access_token", None)
+                register_startup_account(None)
+                return extensions_pb2.PerformAccountLoginResponse()
+
+            def oauth_callback(self, req):
+                # `callback_uri` holds the deep link or normalized manual paste URL
+                params = parse_qs(urlparse(req.callback_uri).query)
+                code = params.get("code", [""])[0]
+                if not code:
+                    raise RuntimeError("Missing OAuth code in callback_uri")
+
+                token, username = exchange_code_for_token(code)
+                ExtensionApi.set_secure_value("access_token", token)
+                register_startup_account(username)
+                return extensions_pb2.OauthCallbackResponse()
+        ```
+      </TabItem>
+    </Tabs>
+  </TabItem>
+
+  <TabItem label="TypeScript">
+    <Tabs>
+      <TabItem label="BUILD">
+        ```starlark
+        load("@extensions_sdk//:defs.bzl", "PROVIDER_SCOPES", "js_extension")
+
+        js_extension(
+            name = "oauth_ext",
+            srcs = ["src/index.ts"],
+            package_name = "app.moosync.oauth_ext",
+            display_name = "OAuth Extension",
+            version = "0.1.0",
+            allowed_hosts = {
+                "auth.example.com": "Exchange OAuth authorization codes for access tokens",
+            },
+            scopes = {
+                PROVIDER_SCOPES.ACCOUNTS: "Sign in with OAuth to access your account",
+            },
+        )
+        ```
+      </TabItem>
+      <TabItem label="src/index.ts">
+        ```ts
+        import {
+          OauthCallbackResponse,
+          PerformAccountLoginResponse,
+          getApi,
+        } from "wasm-extension-js";
+
+        const api = getApi();
+
+        api.on("performAccountLogin", async (req) => {
+          if (req.loginStatus) {
+            // Returning only `url` triggers External Browser OAuth
+            return new PerformAccountLoginResponse({
+              url: "https://auth.example.com/authorize?client_id=abc&redirect_uri=moosync://myservice",
+            });
+          }
+
+          // Logout: clear secrets and mark the account signed out
+          await registerStartupAccount(undefined);
+          return new PerformAccountLoginResponse();
+        });
+
+        api.on("oauthCallback", async (req) => {
+          // `callbackUri` holds the deep link or normalized manual paste URL
+          const code = new URL(req.callbackUri).searchParams.get("code");
+          if (!code) {
+            throw new Error("Missing OAuth code in callbackUri");
+          }
+
+          const { token, username } = await exchangeCodeForToken(code);
+          await registerStartupAccount(username);
+          return new OauthCallbackResponse();
+        });
+        ```
+      </TabItem>
+    </Tabs>
+  </TabItem>
+</Tabs>
+
+## Device Code & Quick Connect Login
+
+Services that target TV apps or self-hosted media servers often issue a verification URL and a short pairing code instead of redirecting back to your app. Return both `url` and `device_code` from `perform_account_login`. Moosync opens `url` in the browser, displays a **Device Login** modal with the copyable code, and calls `oauth_callback` when the user confirms they entered the code.
+
+<Tabs syncKey="lang">
+  <TabItem label="Rust">
+    ```rust title="src/lib.rs"
+    impl Accounts for MyExtension {
+        fn perform_account_login(
+            &self,
+            req: PerformAccountLoginRequest,
+        ) -> MoosyncResult<PerformAccountLoginResponse> {
+            if !req.login_status {
+                return Ok(PerformAccountLoginResponse::default());
+            }
+
+            let (verification_url, user_code) = request_device_code()?;
+            // Setting `device_code` switches the modal title to "Device Login"
+            Ok(PerformAccountLoginResponse {
+                url: verification_url,
+                device_code: Some(user_code),
+                ..Default::default()
+            })
+        }
+
+        fn oauth_callback(
+            &self,
+            _req: OauthCallbackRequest,
+        ) -> MoosyncResult<OauthCallbackResponse> {
+            // Poll or finalize the device-code grant once the user approves it
+            let (token, username) = complete_device_login()?;
+            api::set_secure("access_token", &token)?;
+            register_startup_account(Some(username))?;
+            Ok(OauthCallbackResponse::default())
+        }
+    }
+    ```
+  </TabItem>
+
+  <TabItem label="Go">
+    ```go title="main.go"
+    func (m *MyExtension) PerformAccountLogin(req *extensions.PerformAccountLoginRequest) (*extensions.PerformAccountLoginResponse, error) {
+    	if !req.GetLoginStatus() {
+    		return &extensions.PerformAccountLoginResponse{}, nil
+    	}
+
+    	verificationURL, userCode, err := requestDeviceCode()
+    	if err != nil {
+    		return nil, err
+    	}
+    	// Setting DeviceCode switches the modal title to "Device Login"
+    	return &extensions.PerformAccountLoginResponse{
+    		Url:        verificationURL,
+    		DeviceCode: &userCode,
+    	}, nil
+    }
+
+    func (m *MyExtension) OauthCallback(req *extensions.OauthCallbackRequest) (*extensions.OauthCallbackResponse, error) {
+    	// Poll or finalize the device-code grant once the user approves it
+    	token, username, err := completeDeviceLogin()
+    	if err != nil {
+    		return nil, err
+    	}
+    	_ = api.SetSecure("access_token", token)
+    	_ = registerStartupAccount(&username)
+    	return &extensions.OauthCallbackResponse{}, nil
+    }
+    ```
+  </TabItem>
+
+  <TabItem label="Python">
+    ```python title="main.py"
+    class MyExtension(Extension):
+        def perform_account_login(self, req):
+            if not req.login_status:
+                return extensions_pb2.PerformAccountLoginResponse()
+
+            verification_url, user_code = request_device_code()
+            # Setting `device_code` switches the modal title to "Device Login"
+            return extensions_pb2.PerformAccountLoginResponse(
+                url=verification_url,
+                device_code=user_code,
+            )
+
+        def oauth_callback(self, req):
+            # Poll or finalize the device-code grant once the user approves it
+            token, username = complete_device_login()
+            ExtensionApi.set_secure_value("access_token", token)
+            register_startup_account(username)
+            return extensions_pb2.OauthCallbackResponse()
+    ```
+  </TabItem>
+
+  <TabItem label="TypeScript">
+    ```ts title="src/index.ts"
+    api.on("performAccountLogin", async (req) => {
+      if (!req.loginStatus) {
+        return new PerformAccountLoginResponse();
+      }
+
+      const { verificationUrl, userCode } = await requestDeviceCode();
+      // Setting `deviceCode` switches the modal title to "Device Login"
+      return new PerformAccountLoginResponse({
+        url: verificationUrl,
+        deviceCode: userCode,
+      });
+    });
+
+    api.on("oauthCallback", async () => {
+      // Poll or finalize the device-code grant once the user approves it
+      const { token, username } = await completeDeviceLogin();
+      await registerStartupAccount(username);
+      return new OauthCallbackResponse();
+    });
+    ```
+  </TabItem>
+</Tabs>
+
+## Embedded WebView Login (Cookies, `localStorage`, and `IndexedDB`)
+
+Web-only music services that do not offer public OAuth apps for desktop clients can still be supported by returning a `WebviewLoginConfig` inside `PerformAccountLoginResponse.webview`. Before opening the WebView, Moosync shows a consent modal listing the exact origins and storage keys your extension asks to read. After the user approves and signs in, Moosync captures matching values, filters them twice against both your runtime config and your build-time manifest permissions, and delivers them in `OauthCallbackRequest.captured_keys`.
+
+### Manifest Rules (`webview_keys`)
+
+Every key your extension captures must be declared ahead of time in your `BUILD` rule's `webview_keys` list. Both `gen_manifest.py` at build time and Moosync at runtime enforce these rules:
+
+- **`storage`**: Must be `"cookie"`, `"local_storage"`, or `"indexed_db"`.
+- **`origin`**: Must be an exact `https://` origin (or `http://localhost` / `http://127.0.0.1`). Wildcards like `*.example.com` are rejected.
+- **`key`** and **`justification`**: Both must be non-empty strings.
+- **`database`** and **`store`**: Required only when `storage` is `"indexed_db"`, and forbidden for `"cookie"` and `"local_storage"`.
+- **No duplicates**: Each `(storage, origin, database, store, key)` tuple may appear only once.
+
+### Runtime Config (`WebviewLoginConfig`)
+
+Inside `perform_account_login`, configure the WebView session with `WebviewLoginConfig`:
+
+- **`completion_url_prefix`**: Optional exact `https://` URL prefix or `moosync://...` URI that finishes the session as soon as the WebView navigates to it.
+- **`keys`**: Optional list of `WebviewKeySelector` entries selecting a subset of your manifest's `webview_keys`. Leave it empty to allow every key declared in the manifest.
+- **`auto_complete_on_keys`**: Defaults to `true`. When `true`, Moosync closes the WebView automatically as soon as all selected keys have non-empty values.
+- **`user_agent`**: Optional custom `User-Agent` header for the WebView window.
+
+<Tabs syncKey="lang">
+  <TabItem label="Rust">
+    <Tabs>
+      <TabItem label="BUILD">
+        ```starlark
+        load("@extensions_sdk//:defs.bzl", "PROVIDER_SCOPES", "rust_extension")
+
+        rust_extension(
+            name = "webview_ext",
+            srcs = ["src/lib.rs"],
+            package_name = "app.moosync.webview_ext",
+            display_name = "WebView Login Extension",
+            version = "0.1.0",
+            scopes = {
+                PROVIDER_SCOPES.ACCOUNTS: "Sign in to access your library and streams",
+            },
+            # Declare every cookie, localStorage, or IndexedDB entry you want to capture
+            webview_keys = [
+                {
+                    "storage": "cookie",
+                    "origin": "https://music.example.com",
+                    "key": "session_token",
+                    "justification": "Authenticate API requests using your session cookie",
+                },
+                {
+                    "storage": "local_storage",
+                    "origin": "https://music.example.com",
+                    "key": "device_id",
+                    "justification": "Reuse the browser device identifier for playback",
+                },
+                {
+                    "storage": "indexed_db",
+                    "origin": "https://music.example.com",
+                    "database": "auth_db",
+                    "store": "tokens",
+                    "key": "refresh_token",
+                    "justification": "Refresh expired sessions without signing in again",
+                },
+            ],
+        )
+        ```
+      </TabItem>
+      <TabItem label="src/lib.rs">
+        ```rust
+        use moosync_edk::api::{self, Accounts, MoosyncResult};
+        use moosync_edk::types::{
+            OauthCallbackRequest, OauthCallbackResponse, PerformAccountLoginRequest,
+            PerformAccountLoginResponse, WebviewKeySelector, WebviewLoginConfig,
+            WebviewStorageKind,
+        };
+
+        impl Accounts for MyExtension {
+            fn perform_account_login(
+                &self,
+                req: PerformAccountLoginRequest,
+            ) -> MoosyncResult<PerformAccountLoginResponse> {
+                if !req.login_status {
+                    let _ = api::delete_secure("session_token");
+                    return Ok(PerformAccountLoginResponse::default());
+                }
+
+                // Request a subset (or all) of the keys declared in BUILD webview_keys
+                Ok(PerformAccountLoginResponse {
+                    url: "https://music.example.com/login".to_string(),
+                    webview: Some(WebviewLoginConfig {
+                        completion_url_prefix: Some("https://music.example.com/home".to_string()),
+                        keys: vec![
+                            WebviewKeySelector {
+                                storage: WebviewStorageKind::WebviewStorageCookie as i32,
+                                origin: "https://music.example.com".to_string(),
+                                key: "session_token".to_string(),
+                                database: None,
+                                store: None,
+                            },
+                            WebviewKeySelector {
+                                storage: WebviewStorageKind::WebviewStorageLocalStorage as i32,
+                                origin: "https://music.example.com".to_string(),
+                                key: "device_id".to_string(),
+                                database: None,
+                                store: None,
+                            },
+                            WebviewKeySelector {
+                                storage: WebviewStorageKind::WebviewStorageIndexedDb as i32,
+                                origin: "https://music.example.com".to_string(),
+                                key: "refresh_token".to_string(),
+                                database: Some("auth_db".to_string()),
+                                store: Some("tokens".to_string()),
+                            },
+                        ],
+                        auto_complete_on_keys: Some(true),
+                        user_agent: None,
+                    }),
+                    ..Default::default()
+                })
+            }
+
+            fn oauth_callback(
+                &self,
+                req: OauthCallbackRequest,
+            ) -> MoosyncResult<OauthCallbackResponse> {
+                // Host guarantees every entry in captured_keys passed manifest filtering
+                for entry in &req.captured_keys {
+                    if entry.storage == WebviewStorageKind::WebviewStorageCookie as i32
+                        && entry.key == "session_token"
+                    {
+                        api::set_secure("session_token", &entry.value)?;
+                    }
+                    if entry.storage == WebviewStorageKind::WebviewStorageLocalStorage as i32
+                        && entry.key == "device_id"
+                    {
+                        api::set_secure("device_id", &entry.value)?;
+                    }
+                    if entry.storage == WebviewStorageKind::WebviewStorageIndexedDb as i32
+                        && entry.key == "refresh_token"
+                    {
+                        api::set_secure("refresh_token", &entry.value)?;
+                    }
+                }
+                Ok(OauthCallbackResponse::default())
+            }
+        }
+        ```
+      </TabItem>
+    </Tabs>
+  </TabItem>
+
+  <TabItem label="Go">
+    <Tabs>
+      <TabItem label="BUILD">
+        ```starlark
+        load("@extensions_sdk//:defs.bzl", "PROVIDER_SCOPES", "go_extension")
+
+        go_extension(
+            name = "webview_ext",
+            srcs = ["main.go"],
+            package_name = "app.moosync.webview_ext",
+            display_name = "WebView Login Extension",
+            version = "0.1.0",
+            scopes = {
+                PROVIDER_SCOPES.ACCOUNTS: "Sign in to access your library and streams",
+            },
+            # Declare every cookie, localStorage, or IndexedDB entry you want to capture
+            webview_keys = [
+                {
+                    "storage": "cookie",
+                    "origin": "https://music.example.com",
+                    "key": "session_token",
+                    "justification": "Authenticate API requests using your session cookie",
+                },
+                {
+                    "storage": "local_storage",
+                    "origin": "https://music.example.com",
+                    "key": "device_id",
+                    "justification": "Reuse the browser device identifier for playback",
+                },
+                {
+                    "storage": "indexed_db",
+                    "origin": "https://music.example.com",
+                    "database": "auth_db",
+                    "store": "tokens",
+                    "key": "refresh_token",
+                    "justification": "Refresh expired sessions without signing in again",
+                },
+            ],
+        )
+        ```
+      </TabItem>
+      <TabItem label="main.go">
+        ```go
+        package main
+
+        import (
+        	"github.com/Moosync/extensions-sdk/wasm-extension-go/pkg/api"
+        	extensions "github.com/moosync/moosync/types/extensions"
+        )
+
+        func (m *MyExtension) PerformAccountLogin(req *extensions.PerformAccountLoginRequest) (*extensions.PerformAccountLoginResponse, error) {
+        	if !req.GetLoginStatus() {
+        		_ = api.DeleteSecure("session_token")
+        		return &extensions.PerformAccountLoginResponse{}, nil
+        	}
+
+        	completionPrefix := "https://music.example.com/home"
+        	autoComplete := true
+        	dbName := "auth_db"
+        	storeName := "tokens"
+
+        	return &extensions.PerformAccountLoginResponse{
+        		Url: "https://music.example.com/login",
+        		Webview: &extensions.WebviewLoginConfig{
+        			CompletionUrlPrefix: &completionPrefix,
+        			AutoCompleteOnKeys:  &autoComplete,
+        			Keys: []*extensions.WebviewKeySelector{
+        				{
+        					Storage: extensions.WebviewStorageKind_WEBVIEW_STORAGE_COOKIE,
+        					Origin:  "https://music.example.com",
+        					Key:     "session_token",
+        				},
+        				{
+        					Storage: extensions.WebviewStorageKind_WEBVIEW_STORAGE_LOCAL_STORAGE,
+        					Origin:  "https://music.example.com",
+        					Key:     "device_id",
+        				},
+        				{
+        					Storage:  extensions.WebviewStorageKind_WEBVIEW_STORAGE_INDEXED_DB,
+        					Origin:   "https://music.example.com",
+        					Database: &dbName,
+        					Store:    &storeName,
+        					Key:      "refresh_token",
+        				},
+        			},
+        		},
+        	}, nil
+        }
+
+        func (m *MyExtension) OauthCallback(req *extensions.OauthCallbackRequest) (*extensions.OauthCallbackResponse, error) {
+        	for _, entry := range req.GetCapturedKeys() {
+        		switch entry.GetStorage() {
+        		case extensions.WebviewStorageKind_WEBVIEW_STORAGE_COOKIE:
+        			if entry.GetKey() == "session_token" {
+        				_ = api.SetSecure("session_token", entry.GetValue())
+        			}
+        		case extensions.WebviewStorageKind_WEBVIEW_STORAGE_LOCAL_STORAGE:
+        			if entry.GetKey() == "device_id" {
+        				_ = api.SetSecure("device_id", entry.GetValue())
+        			}
+        		case extensions.WebviewStorageKind_WEBVIEW_STORAGE_INDEXED_DB:
+        			if entry.GetKey() == "refresh_token" {
+        				_ = api.SetSecure("refresh_token", entry.GetValue())
+        			}
+        		}
+        	}
+        	return &extensions.OauthCallbackResponse{}, nil
+        }
+        ```
+      </TabItem>
+    </Tabs>
+  </TabItem>
+
+  <TabItem label="Python">
+    <Tabs>
+      <TabItem label="BUILD">
+        ```starlark
+        load("@extensions_sdk//:defs.bzl", "PROVIDER_SCOPES", "py_extension")
+
+        py_extension(
+            name = "webview_ext",
+            srcs = ["main.py"],
+            main = "main.py",
+            package_name = "app.moosync.webview_ext",
+            display_name = "WebView Login Extension",
+            version = "0.1.0",
+            scopes = {
+                PROVIDER_SCOPES.ACCOUNTS: "Sign in to access your library and streams",
+            },
+            # Declare every cookie, localStorage, or IndexedDB entry you want to capture
+            webview_keys = [
+                {
+                    "storage": "cookie",
+                    "origin": "https://music.example.com",
+                    "key": "session_token",
+                    "justification": "Authenticate API requests using your session cookie",
+                },
+                {
+                    "storage": "local_storage",
+                    "origin": "https://music.example.com",
+                    "key": "device_id",
+                    "justification": "Reuse the browser device identifier for playback",
+                },
+                {
+                    "storage": "indexed_db",
+                    "origin": "https://music.example.com",
+                    "database": "auth_db",
+                    "store": "tokens",
+                    "key": "refresh_token",
+                    "justification": "Refresh expired sessions without signing in again",
+                },
+            ],
+        )
+        ```
+      </TabItem>
+      <TabItem label="main.py">
+        ```python
+        from core.types.protos import extensions_pb2
+        from moosync_edk import Extension, ExtensionApi
+
+
+        class MyExtension(Extension):
+            def perform_account_login(self, req):
+                if not req.login_status:
+                    ExtensionApi.set_secure_value("session_token", None)
+                    return extensions_pb2.PerformAccountLoginResponse()
+
+                return extensions_pb2.PerformAccountLoginResponse(
+                    url="https://music.example.com/login",
+                    webview=extensions_pb2.WebviewLoginConfig(
+                        completion_url_prefix="https://music.example.com/home",
+                        auto_complete_on_keys=True,
+                        keys=[
+                            extensions_pb2.WebviewKeySelector(
+                                storage=extensions_pb2.WEBVIEW_STORAGE_COOKIE,
+                                origin="https://music.example.com",
+                                key="session_token",
+                            ),
+                            extensions_pb2.WebviewKeySelector(
+                                storage=extensions_pb2.WEBVIEW_STORAGE_LOCAL_STORAGE,
+                                origin="https://music.example.com",
+                                key="device_id",
+                            ),
+                            extensions_pb2.WebviewKeySelector(
+                                storage=extensions_pb2.WEBVIEW_STORAGE_INDEXED_DB,
+                                origin="https://music.example.com",
+                                database="auth_db",
+                                store="tokens",
+                                key="refresh_token",
+                            ),
+                        ],
+                    ),
+                )
+
+            def oauth_callback(self, req):
+                for entry in req.captured_keys:
+                    if (
+                        entry.storage == extensions_pb2.WEBVIEW_STORAGE_COOKIE
+                        and entry.key == "session_token"
+                    ):
+                        ExtensionApi.set_secure_value("session_token", entry.value)
+                    elif (
+                        entry.storage == extensions_pb2.WEBVIEW_STORAGE_LOCAL_STORAGE
+                        and entry.key == "device_id"
+                    ):
+                        ExtensionApi.set_secure_value("device_id", entry.value)
+                    elif (
+                        entry.storage == extensions_pb2.WEBVIEW_STORAGE_INDEXED_DB
+                        and entry.key == "refresh_token"
+                    ):
+                        ExtensionApi.set_secure_value("refresh_token", entry.value)
+                return extensions_pb2.OauthCallbackResponse()
+        ```
+      </TabItem>
+    </Tabs>
+  </TabItem>
+
+  <TabItem label="TypeScript">
+    <Tabs>
+      <TabItem label="BUILD">
+        ```starlark
+        load("@extensions_sdk//:defs.bzl", "PROVIDER_SCOPES", "js_extension")
+
+        js_extension(
+            name = "webview_ext",
+            srcs = ["src/index.ts"],
+            package_name = "app.moosync.webview_ext",
+            display_name = "WebView Login Extension",
+            version = "0.1.0",
+            scopes = {
+                PROVIDER_SCOPES.ACCOUNTS: "Sign in to access your library and streams",
+            },
+            # Declare every cookie, localStorage, or IndexedDB entry you want to capture
+            webview_keys = [
+                {
+                    "storage": "cookie",
+                    "origin": "https://music.example.com",
+                    "key": "session_token",
+                    "justification": "Authenticate API requests using your session cookie",
+                },
+                {
+                    "storage": "local_storage",
+                    "origin": "https://music.example.com",
+                    "key": "device_id",
+                    "justification": "Reuse the browser device identifier for playback",
+                },
+                {
+                    "storage": "indexed_db",
+                    "origin": "https://music.example.com",
+                    "database": "auth_db",
+                    "store": "tokens",
+                    "key": "refresh_token",
+                    "justification": "Refresh expired sessions without signing in again",
+                },
+            ],
+        )
+        ```
+      </TabItem>
+      <TabItem label="src/index.ts">
+        ```ts
+        import {
+          OauthCallbackResponse,
+          PerformAccountLoginResponse,
+          WebviewKeySelector,
+          WebviewLoginConfig,
+          WebviewStorageKind,
+          getApi,
+        } from "wasm-extension-js";
+
+        const api = getApi();
+
+        api.on("performAccountLogin", async (req) => {
+          if (!req.loginStatus) {
+            return new PerformAccountLoginResponse();
+          }
+
+          return new PerformAccountLoginResponse({
+            url: "https://music.example.com/login",
+            webview: new WebviewLoginConfig({
+              completionUrlPrefix: "https://music.example.com/home",
+              autoCompleteOnKeys: true,
+              keys: [
+                new WebviewKeySelector({
+                  storage: WebviewStorageKind.WEBVIEW_STORAGE_COOKIE,
+                  origin: "https://music.example.com",
+                  key: "session_token",
+                }),
+                new WebviewKeySelector({
+                  storage: WebviewStorageKind.WEBVIEW_STORAGE_LOCAL_STORAGE,
+                  origin: "https://music.example.com",
+                  key: "device_id",
+                }),
+                new WebviewKeySelector({
+                  storage: WebviewStorageKind.WEBVIEW_STORAGE_INDEXED_DB,
+                  origin: "https://music.example.com",
+                  database: "auth_db",
+                  store: "tokens",
+                  key: "refresh_token",
+                }),
+              ],
+            }),
+          });
+        });
+
+        api.on("oauthCallback", async (req) => {
+          const captured = new Map<string, string>();
+          for (const entry of req.capturedKeys) {
+            if (
+              entry.storage === WebviewStorageKind.WEBVIEW_STORAGE_COOKIE &&
+              entry.key === "session_token"
+            ) {
+              captured.set("session_token", entry.value);
+            } else if (
+              entry.storage === WebviewStorageKind.WEBVIEW_STORAGE_LOCAL_STORAGE &&
+              entry.key === "device_id"
+            ) {
+              captured.set("device_id", entry.value);
+            } else if (
+              entry.storage === WebviewStorageKind.WEBVIEW_STORAGE_INDEXED_DB &&
+              entry.key === "refresh_token"
+            ) {
+              captured.set("refresh_token", entry.value);
+            }
+          }
+          console.log("Captured WebView keys:", [...captured.keys()]);
+          return new OauthCallbackResponse();
+        });
+        ```
+      </TabItem>
+    </Tabs>
+  </TabItem>
+</Tabs>
+
+## Extra Markdown Content Before and After Login
+
+When users need setup instructions before signing in or follow-up steps after authentication finishes, return Markdown in the `extra_content` field:
+
+- **Before login (`PerformAccountLoginResponse.extra_content`)**: When `webview` is unset and `extra_content` is non-empty, Moosync skips launching the browser and displays your Markdown inside the **Account Login** modal. Use this to prompt users for missing Client IDs, Server URLs, or API keys, or to confirm a direct credential login.
+- **After login (`OauthCallbackResponse.extra_content`)**: After `oauth_callback` finishes (for external browser OAuth, device-code login, or WebView capture), Moosync renders this Markdown in the same modal instead of closing it immediately. Use this to display device-pairing instructions or next-step setup guidance. Returning `None` or an empty string closes the modal right away.
+- **Supported Markdown and images**: Headings, bold, italic, strikethrough, inline code, links, and lists are supported. You can embed remote `https://` images as well as local images bundled via your `BUILD` rule's `data` attribute using a relative path (for example `![Pairing guide](assets/pairing.png)`). Absolute paths and non-HTTPS image URLs are ignored for safety.
+
+<Tabs syncKey="lang">
+  <TabItem label="Rust">
+    <Tabs>
+      <TabItem label="BUILD">
+        ```starlark
+        load("@extensions_sdk//:defs.bzl", "PROVIDER_SCOPES", "rust_extension")
+
+        rust_extension(
+            name = "extra_content_ext",
+            srcs = ["src/lib.rs"],
+            # Bundle local images referenced inside extra_content Markdown
+            data = ["assets/pairing.png"],
+            package_name = "app.moosync.extra_content_ext",
+            display_name = "Extra Content Extension",
+            version = "0.1.0",
+            scopes = {
+                PROVIDER_SCOPES.ACCOUNTS: "Sign in and show pairing instructions",
+            },
+        )
+        ```
+      </TabItem>
+      <TabItem label="src/lib.rs">
+        ```rust
+        impl Accounts for MyExtension {
+            fn perform_account_login(
+                &self,
+                req: PerformAccountLoginRequest,
+            ) -> MoosyncResult<PerformAccountLoginResponse> {
+                if req.login_status && !has_api_credentials() {
+                    // Pre-login guidance replaces the browser OAuth flow when webview is None
+                    return Ok(PerformAccountLoginResponse {
+                        extra_content: Some(
+                            "### Credentials Required\n\nOpen **Settings > Extensions** and set your **Client ID** before signing in.".into(),
+                        ),
+                        ..Default::default()
+                    });
+                }
+
+                Ok(PerformAccountLoginResponse {
+                    url: "https://auth.example.com/authorize".into(),
+                    ..Default::default()
+                })
+            }
+
+            fn oauth_callback(
+                &self,
+                _req: OauthCallbackRequest,
+            ) -> MoosyncResult<OauthCallbackResponse> {
+                // Post-login Markdown supports relative paths bundled via `data`
+                Ok(OauthCallbackResponse {
+                    extra_content: Some(
+                        "### Finish Device Pairing\n\nSelect **Moosync** in your app's device picker.\n\n![Pairing guide](assets/pairing.png)".into(),
+                    ),
+                })
+            }
+        }
+        ```
+      </TabItem>
+    </Tabs>
+  </TabItem>
+
+  <TabItem label="Go">
+    <Tabs>
+      <TabItem label="BUILD">
+        ```starlark
+        load("@extensions_sdk//:defs.bzl", "PROVIDER_SCOPES", "go_extension")
+
+        go_extension(
+            name = "extra_content_ext",
+            srcs = ["main.go"],
+            # Bundle local images referenced inside extra_content Markdown
+            data = ["assets/pairing.png"],
+            package_name = "app.moosync.extra_content_ext",
+            display_name = "Extra Content Extension",
+            version = "0.1.0",
+            scopes = {
+                PROVIDER_SCOPES.ACCOUNTS: "Sign in and show pairing instructions",
+            },
+        )
+        ```
+      </TabItem>
+      <TabItem label="main.go">
+        ```go
+        func (m *MyExtension) PerformAccountLogin(req *extensions.PerformAccountLoginRequest) (*extensions.PerformAccountLoginResponse, error) {
+        	if req.GetLoginStatus() && !hasAPICredentials() {
+        		msg := "### Credentials Required\n\nOpen **Settings > Extensions** and set your **Client ID** before signing in."
+        		// Pre-login guidance replaces the browser OAuth flow when Webview is nil
+        		return &extensions.PerformAccountLoginResponse{
+        			ExtraContent: &msg,
+        		}, nil
+        	}
+
+        	return &extensions.PerformAccountLoginResponse{
+        		Url: "https://auth.example.com/authorize",
+        	}, nil
+        }
+
+        func (m *MyExtension) OauthCallback(req *extensions.OauthCallbackRequest) (*extensions.OauthCallbackResponse, error) {
+        	// Post-login Markdown supports relative paths bundled via `data`
+        	msg := "### Finish Device Pairing\n\nSelect **Moosync** in your app's device picker.\n\n![Pairing guide](assets/pairing.png)"
+        	return &extensions.OauthCallbackResponse{
+        		ExtraContent: &msg,
+        	}, nil
+        }
+        ```
+      </TabItem>
+    </Tabs>
+  </TabItem>
+
+  <TabItem label="Python">
+    <Tabs>
+      <TabItem label="BUILD">
+        ```starlark
+        load("@extensions_sdk//:defs.bzl", "PROVIDER_SCOPES", "py_extension")
+
+        py_extension(
+            name = "extra_content_ext",
+            srcs = ["main.py"],
+            main = "main.py",
+            # Bundle local images referenced inside extra_content Markdown
+            data = ["assets/pairing.png"],
+            package_name = "app.moosync.extra_content_ext",
+            display_name = "Extra Content Extension",
+            version = "0.1.0",
+            scopes = {
+                PROVIDER_SCOPES.ACCOUNTS: "Sign in and show pairing instructions",
+            },
+        )
+        ```
+      </TabItem>
+      <TabItem label="main.py">
+        ```python
+        class MyExtension(Extension):
+            def perform_account_login(self, req):
+                if req.login_status and not has_api_credentials():
+                    # Pre-login guidance replaces the browser OAuth flow when webview is unset
+                    return extensions_pb2.PerformAccountLoginResponse(
+                        extra_content=(
+                            "### Credentials Required\n\n"
+                            "Open **Settings > Extensions** and set your **Client ID** before signing in."
+                        )
+                    )
+
+                return extensions_pb2.PerformAccountLoginResponse(
+                    url="https://auth.example.com/authorize"
+                )
+
+            def oauth_callback(self, req):
+                # Post-login Markdown supports relative paths bundled via `data`
+                return extensions_pb2.OauthCallbackResponse(
+                    extra_content=(
+                        "### Finish Device Pairing\n\n"
+                        "Select **Moosync** in your app's device picker.\n\n"
+                        "![Pairing guide](assets/pairing.png)"
+                    )
+                )
+        ```
+      </TabItem>
+    </Tabs>
+  </TabItem>
+
+  <TabItem label="TypeScript">
+    <Tabs>
+      <TabItem label="BUILD">
+        ```starlark
+        load("@extensions_sdk//:defs.bzl", "PROVIDER_SCOPES", "js_extension")
+
+        js_extension(
+            name = "extra_content_ext",
+            srcs = ["src/index.ts"],
+            # Bundle local images referenced inside extra_content Markdown
+            data = ["assets/pairing.png"],
+            package_name = "app.moosync.extra_content_ext",
+            display_name = "Extra Content Extension",
+            version = "0.1.0",
+            scopes = {
+                PROVIDER_SCOPES.ACCOUNTS: "Sign in and show pairing instructions",
+            },
+        )
+        ```
+      </TabItem>
+      <TabItem label="src/index.ts">
+        ```ts
+        api.on("performAccountLogin", async (req) => {
+          if (req.loginStatus && !hasApiCredentials()) {
+            // Pre-login guidance replaces the browser OAuth flow when webview is unset
+            return new PerformAccountLoginResponse({
+              extraContent:
+                "### Credentials Required\n\nOpen **Settings > Extensions** and set your **Client ID** before signing in.",
+            });
+          }
+
+          return new PerformAccountLoginResponse({
+            url: "https://auth.example.com/authorize",
+          });
+        });
+
+        api.on("oauthCallback", async () => {
+          // Post-login Markdown supports relative paths bundled via `data`
+          return new OauthCallbackResponse({
+            extraContent:
+              "### Finish Device Pairing\n\nSelect **Moosync** in your app's device picker.\n\n![Pairing guide](assets/pairing.png)",
+          });
+        });
+        ```
+      </TabItem>
+    </Tabs>
+  </TabItem>
+</Tabs>

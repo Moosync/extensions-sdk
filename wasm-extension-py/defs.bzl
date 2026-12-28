@@ -221,7 +221,6 @@ def py_extension(
         srcs = None,
         deps = [],
         data = [],
-        bundle_files = [],
         display_name = None,
         package_name = None,
         version = None,
@@ -267,7 +266,7 @@ def py_extension(
             ],
             data = [
                 ":" + variant_name + "_pyi",
-            ] + data,
+            ],
             visibility = ["//visibility:private"],
             **kwargs
         )
@@ -277,7 +276,6 @@ def py_extension(
             srcs = variant_srcs,
             main = main,
             deps = deps + [Label("//wasm-extension-py:moosync_edk")],
-            data = data,
             visibility = ["//visibility:private"],
             **kwargs
         )
@@ -297,7 +295,6 @@ def py_extension(
         srcs = srcs,
         platforms = platforms,
         data = data,
-        bundle_files = bundle_files,
         display_name = display_name,
         package_name = package_name,
         version = version,

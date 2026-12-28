@@ -1,0 +1,119 @@
+---
+title: Architecture, Runtime & Quirks
+description: Understand how Moosync isolates, schedules, namespaces, and recovers WebAssembly extensions, plus runtime details for Rust, Go, Python, and TypeScript.
+---
+
+import { Tabs, TabItem } from "@astrojs/starlight/components";
+
+Moosync runs extensions inside an Extism (Wasmtime) WebAssembly runtime on both desktop and Android. Understanding how the host schedules calls, rewrites entity IDs, recovers from WebAssembly traps, and adapts each language toolchain will help you avoid subtle runtime surprises.
+
+## Single-Threaded Command Lifecycle
+
+WebAssembly instances in Moosync execute on a single thread without background threads or autonomous event loops. Execution inside your module only advances while Moosync is actively invoking `entry()` or `handle_extension_command(...)`.
+
+- Background timers or detached event emitter listeners registered on third-party libraries do not continue ticking once your handler returns a response.
+- Always finish or `await` asynchronous work before returning from the active callback.
+- For external push activity (such as WebSocket messages, child process stdout/exit events, or user setting edits), register handlers through the SDK's `WebSocketClient`, `ChildProcess`, or `preference_changed` hooks so Moosync drives your module whenever new events arrive.
+
+## Startup Concurrency and Trap Recovery
+
+When launching multiple extensions at startup, Moosync caps concurrent WebAssembly compilations at **5** and invokes each extension's `entry()` export on a background thread. Keep `entry()` fast (register preferences, check cached tokens, and register handlers) rather than running heavy network syncs synchronously during startup.
+
+If an extension hits an unrecoverable WebAssembly trap (exit code `134` without host cancellation, such as an unwrap panic or out-of-memory abort):
+
+1. Moosync drops the faulted plugin instance and terminates every child process, local socket, and WebSocket owned by that instance.
+2. It instantiates a fresh plugin from the pre-compiled module and calls `entry()` again so the next request can recover transparently.
+3. If an extension traps **5 times consecutively**, Moosync places it in a **30-second recovery cooldown** and rejects incoming commands until the cooldown expires.
+
+Return structured errors from your handlers instead of panicking, and persist important state in host preferences, keyring storage, or the host cache rather than relying solely on in-memory globals.
+
+## Automatic Host ID Namespacing
+
+You do not need to manually prepend your `package_name` onto returned catalog entities. Moosync automatically sanitizes outgoing and incoming identifiers across the IPC boundary:
+
+- **Catalog entities**: Song, album, artist, and playlist IDs returned by your extension are automatically prefixed with `<package_name>:` (if not already prefixed), and their `extension` field is stamped with your `package_name`.
+- **Accounts**: Calls to `set_account` always have `package_name` overwritten by the host so an extension can only update its own account entries.
+
+## Process, Argument, and Archive Enforcement
+
+- **Pre-launch binary hashing**: Before `spawn_process` executes a binary, Moosync computes its digest on disk and verifies it against `permissions.binaries`.
+- **Path-argument confinement**: Moosync inspects command-line arguments passed to `spawn_process`. Any path-like argument (`/abs`, `./rel`, `../rel`, `~/`, or Windows drive paths) that resolves outside `allowed_paths` is rejected before launch.
+- **Stdout/stderr debouncing**: Child process output streams are batched up to **8 KB** or **50 ms** per event delivery so noisy console tools do not flood the WASM boundary with single-byte RPC calls.
+- **Strict `.msxt` file hashing**: Every file packaged into `.msxt` (your `.wasm` module, bundled icon, and `data` files) has its SHA-256 recorded in `build.file_hashes`. Any extra unhashed file inside an extracted package causes verification to fail.
+
+## Language-Specific Quirks
+
+Switch to your language tab below to review toolchain and runtime behavior specific to that SDK.
+
+<Tabs syncKey="lang">
+  <TabItem label="Rust">
+    ### `#![no_main]` and `init` Export
+    `rust_extension` compiles your crate as a `wasm32-wasip1` binary where `moosync_edk` already defines the Extism `entry` and `handle_extension_command` exports. Add `#![no_main]` at the top of `src/lib.rs` and expose `#[unsafe(no_mangle)] pub extern "C" fn init()` to register your extension struct.
+
+    ### RAII `ChildProcess` Drop Terminates the Host Process
+    In Rust, `moosync_edk::process::ChildProcess` implements `Drop`. When a `ChildProcess` value goes out of scope, it automatically removes its stdout/stderr/exit callbacks and sends `kill_process` to the host unless the process has already exited.
+
+    ```rust title="src/lib.rs"
+    // Store long-lived daemon handles in your extension struct so Drop does not kill them early
+    struct DaemonExtension {
+        daemon: std::sync::Mutex<Option<moosync_edk::process::ChildProcess>>,
+    }
+    ```
+
+    ### Single-Threaded Async (`current_thread`)
+    WASI does not support multi-threaded OS worker pools. When driving `async` crates such as `reqwest_extism`, build a single-threaded Tokio runtime (`tokio::runtime::Builder::new_current_thread().build()`).
+  </TabItem>
+
+  <TabItem label="Go">
+    ### WASI `c-shared` Build Mode
+    `go_extension` compiles with `GOOS=wasip1`, `GOARCH=wasm`, `linkmode = "c-shared"`, and `pure = "on"`. Always keep an empty `func main() {}` alongside your `//go:wasmexport entry` function so the Go linker produces a valid WASI reactor module.
+
+    ### Enabling Standard `net/http`
+    Go's default `http.DefaultTransport` attempts raw socket syscalls that fail under WASI. Call `api.EnableHttp()` at the start of `entry()` if you or any third-party Go dependency uses `net/http`:
+
+    ```go title="main.go"
+    //go:wasmexport entry
+    func entry() {
+    	// Route net/http.DefaultClient through Extism's host HTTP runner
+    	api.EnableHttp()
+    	api.RegisterExtension(&MyExtension{})
+    }
+    ```
+
+    ### Implement Only Needed Interfaces
+    Unlike Rust, Go dispatches events through runtime interface type assertions. Your extension struct only needs to define the methods for the scopes you declared in `BUILD`.
+  </TabItem>
+
+  <TabItem label="Python">
+    ### Entry Module Remapping (`sdk_main.py`)
+    During packaging, `py_extension` maps the file configured in `main = "main.py"` to `sdk_main.py` inside the bundled WASI filesystem and boots `moosync_edk/__init__.py` first. Split helper modules into sibling `.py` files and import them normally; avoid naming any helper file `sdk_main.py`.
+
+    ### Pure-Python Wheels Only
+    `extism-py` bundles CPython 3.11 compiled for WASI (`PROTOCOL_BUFFERS_PYTHON_IMPLEMENTATION=python`). Pure-Python pip wheels work cleanly, whereas packages containing compiled native C/Rust extensions (such as `cryptography`, `lxml`, or `aiohttp` C speedups) cannot be loaded inside WASI.
+
+    ### `print()` Routes to Host Debug Logs
+    `moosync_edk` replaces `sys.stdout` with `CustomPrint` inside `entry()`, forwarding standard `print(...)` calls directly into Moosync's structured extension debug logs (and terminal output when `debug = True` in `moounit_test`).
+  </TabItem>
+
+  <TabItem label="TypeScript">
+    ### QuickJS Sandbox Environment
+    TypeScript extensions are bundled with Rollup into CommonJS and compiled to WebAssembly with `extism-js` (QuickJS ES2020+). Node.js OS modules (`fs`, `net`, `child_process`, native addons) and `Buffer` are unavailable; use `Uint8Array`, `TextEncoder`, and `TextDecoder` for binary data.
+
+    ### Mandatory `handle_extension_command` Re-Export
+    QuickJS exports are determined statically at `extism-js` compile time. Your entry file (`src/index.ts`) must always include `export { handle_extension_command } from "wasm-extension-js";` alongside `export function entry(): number`.
+
+    ### Built-In Polyfills and `Intl` Stubbing
+    `wasm-extension-js` automatically polyfills `globalThis.fetch`, `Request`, `Response`, `Headers`, `AbortController`, `TextEncoder`, `TextDecoder`, and `globalThis.process.platform` / `process.arch`. However, QuickJS does not ship the full ECMA-402 `Intl` API. If a third-party npm package probes `Intl.DateTimeFormat`, define a minimal fallback before importing that library:
+
+    ```ts title="src/index.ts"
+    // Minimal Intl stub for npm libraries that read the local timezone on import
+    if (typeof globalThis.Intl === "undefined") {
+      Object.defineProperty(globalThis, "Intl", {
+        value: {
+          DateTimeFormat: () => ({ resolvedOptions: () => ({ timeZone: "UTC" }) }),
+        },
+      });
+    }
+    ```
+  </TabItem>
+</Tabs>

@@ -106,7 +106,7 @@ const docTemplate = `<!DOCTYPE html>
 <body>
     <div id="sidebar">
         <div class="back-nav">
-            <a href="../book/index.html">&larr; Back to Book</a>
+            <a href="../index.html">&larr; Back to Docs</a>
         </div>
         <h3>Package {{.PackageName}}</h3>
         <p><strong>Import:</strong><br><code>{{.ImportPath}}</code></p>

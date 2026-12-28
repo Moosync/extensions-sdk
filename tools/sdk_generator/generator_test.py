@@ -5,6 +5,7 @@ import unittest
 from tools.sdk_generator.generator import (
     build_descriptor_pool,
     extract_metadata,
+    format_doc,
     render_template,
 )
 
@@ -99,6 +100,11 @@ class GeneratorTest(unittest.TestCase):
                 ts_content = f.read()
                 self.assertIn("/**", ts_content)
                 self.assertIn("Queries and retrieves song entities matching the given criteria from the host database.", ts_content)
+
+
+    def test_format_doc_godoc_multiline(self):
+        result = format_doc("First line.\nSecond line.", style="godoc", indent=2, name="Foo")
+        self.assertEqual(result, "  // Foo First line.\n  // Second line.")
 
 
 if __name__ == "__main__":

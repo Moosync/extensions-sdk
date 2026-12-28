@@ -1,0 +1,250 @@
+---
+title: IDE Setup
+description: One-command editor configuration for Rust, Go, Python, and TypeScript extensions in VS Code, Zed, Neovim, and Helix.
+---
+
+import { Tabs, TabItem } from "@astrojs/starlight/components";
+
+Because Bazel stores external dependencies and generated Protobuf bindings inside its output cache rather than your source tree, standard language servers need a small bridge to locate packages and autocomplete SDK types. Follow the instructions below for your extension's language and editor to enable full code navigation, inline diagnostics, and type checking.
+
+:::tip
+If you are working inside [`moosync-exts`](https://github.com/Moosync/moosync-exts), `.vscode/settings.json`, `.zed/settings.json`, and `tools/gopackagesdriver.sh` are already committed to the repository. You only need to run the one-time bootstrap command for your language below.
+:::
+
+## Exclude Bazel Output Symlinks First
+
+Every `bazel build` creates `bazel-*` convenience symlinks at the workspace root. Excluding those symlinks prevents your editor's file watcher from indexing thousands of build artifacts and exhausting OS file-watch limits.
+
+<Tabs>
+  <TabItem label="VS Code (.vscode/settings.json)">
+    ```json
+    {
+      // Prevent VS Code from watching or searching Bazel symlink directories
+      "files.watcherExclude": {
+        "**/bazel-*/**": true
+      },
+      "search.exclude": {
+        "**/bazel-*/**": true,
+        "bazel-bin": true,
+        "bazel-out": true,
+        "bazel-testlogs": true
+      }
+    }
+    ```
+  </TabItem>
+  <TabItem label="Zed (.zed/settings.json)">
+    ```json
+    {
+      // Exclude Bazel symlink directories from Zed's project indexer
+      "file_scan_exclusions": [
+        "bazel-out",
+        "bazel-bin",
+        "bazel-testlogs",
+        "bazel-*"
+      ]
+    }
+    ```
+  </TabItem>
+</Tabs>
+
+## Configure Your Language Server
+
+Select your extension language below and run the setup command from your workspace root.
+
+<Tabs syncKey="lang">
+  <TabItem label="Rust">
+    Rust extensions use [`rules_rust`'s built-in `rust-analyzer` bootstrapper](https://bazelbuild.github.io/rules_rust/rust_analyzer.html). Instead of relying on Cargo (which does not know about Bazel-generated Protobuf crates or the `wasm32-wasip1` target), `rules_rust` installs Bazel-matched `rust-analyzer`, `proc-macro-srv`, `rustfmt`, and `flycheck` shims directly into your workspace.
+
+    <Tabs>
+      <TabItem label="VS Code">
+        Run one command from the workspace root to install the `.vscode/.rules_rust_analyzer/` shims and automatically merge the required `rust-analyzer.*` keys into `.vscode/settings.json`:
+
+        ```bash title="Terminal"
+        # Installs Bazel-matched rust-analyzer shims and updates .vscode/settings.json
+        bazel run @rules_rust//tools/rust_analyzer:setup -- vscode
+        ```
+
+        Reload your VS Code window (`Developer: Reload Window`) after the command finishes. Whenever you add a new crate or change `BUILD` files, `discover_bazel_rust_project` refreshes the crate graph automatically on save.
+      </TabItem>
+      <TabItem label="Zed">
+        Generate a `rust-project.json` file at the workspace root so Zed's `rust-analyzer` resolves every Bazel target and generated Protobuf crate:
+
+        ```bash title="Terminal"
+        # Generates rust-project.json at the workspace root for all Rust targets
+        bazel run @rules_rust//tools/rust_analyzer:gen_rust_project
+        ```
+
+        Re-run `gen_rust_project` whenever you add new dependencies or source targets in `BUILD` files. Alternatively, if each extension maintains its own `Cargo.toml`, point Zed at those manifests with the `wasm32-wasip1` target in `.zed/settings.json`:
+
+        ```json title=".zed/settings.json"
+        {
+          "lsp": {
+            "rust-analyzer": {
+              "initialization_options": {
+                // List each Rust extension's Cargo.toml relative to the workspace root
+                "linkedProjects": ["my_extension/Cargo.toml"],
+                "cargo": {
+                  "target": "wasm32-wasip1"
+                }
+              }
+            }
+          }
+        }
+        ```
+      </TabItem>
+      <TabItem label="Neovim / Helix">
+        `rules_rust` also generates ready-to-paste configurations for Neovim (`nvim-lspconfig`), Helix (`languages.toml`), or any JSON-configured LSP client:
+
+        ```bash title="Terminal"
+        # For Neovim (installs shims under .rules_rust_analyzer/ and prints Lua config)
+        bazel run @rules_rust//tools/rust_analyzer:setup -- neovim
+
+        # For Helix (installs shims under .helix/.rules_rust_analyzer/ and prints TOML)
+        bazel run @rules_rust//tools/rust_analyzer:setup -- helix
+
+        # Generic JSON settings output
+        bazel run @rules_rust//tools/rust_analyzer:setup -- print
+        ```
+      </TabItem>
+    </Tabs>
+  </TabItem>
+
+  <TabItem label="Go">
+    Go extensions use [`rules_go`'s `gopackagesdriver`](https://github.com/bazel-contrib/rules_go/wiki/Editor-setup), which teaches `gopls` to query Bazel directly for package imports and generated Protobuf Go types (`github.com/moosync/moosync/types/*`).
+
+    First, ensure `tools/gopackagesdriver.sh` exists at your workspace root and is executable (this script is already included in `moosync-exts`):
+
+    ```bash title="Terminal"
+    mkdir -p tools
+    cat << 'EOF' > tools/gopackagesdriver.sh
+    #!/usr/bin/env bash
+    # Include WASI c-shared Go extension targets in gopls package discovery
+    export GOPACKAGESDRIVER_BAZEL_KINDS="go_non_executable_binary"
+    exec bazel run -- @rules_go//go/tools/gopackagesdriver "${@}"
+    EOF
+    chmod +x tools/gopackagesdriver.sh
+    ```
+
+    Next, build your Go extension once so Bazel downloads the hermetic Go SDK and materializes generated Protobuf packages, then add the editor settings below:
+
+    ```bash title="Terminal"
+    # Warm the Go SDK and generated proto outputs
+    bazel build //my_extension:my_extension
+    ```
+
+    <Tabs>
+      <TabItem label="VS Code (.vscode/settings.json)">
+        ```json
+        {
+          // Route gopls package resolution through Bazel's gopackagesdriver
+          "go.toolsEnvVars": {
+            "GOPACKAGESDRIVER": "${workspaceFolder}/tools/gopackagesdriver.sh"
+          },
+          "go.useLanguageServer": true,
+          "go.buildOnSave": "off",
+          "go.lintOnSave": "off",
+          "go.vetOnSave": "off",
+          "gopls": {
+            "build.workspaceFiles": ["**/BUILD", "**/WORKSPACE", "**/*.{bzl,bazel}"],
+            "build.directoryFilters": [
+              "-bazel-bin",
+              "-bazel-out",
+              "-bazel-testlogs",
+              "-bazel-${workspaceFolderBasename}"
+            ],
+            "ui.codelenses": {
+              "gc_details": false,
+              "generate": false,
+              "regenerate_cgo": false,
+              "tidy": false,
+              "upgrade_dependency": false,
+              "vendor": false
+            }
+          }
+        }
+        ```
+      </TabItem>
+      <TabItem label="Zed (.zed/settings.json)">
+        ```json
+        {
+          "lsp": {
+            "gopls": {
+              "binary": {
+                "env": {
+                  // Point gopls at the workspace driver script
+                  "GOPACKAGESDRIVER": "./tools/gopackagesdriver.sh"
+                }
+              }
+            }
+          }
+        }
+        ```
+      </TabItem>
+    </Tabs>
+  </TabItem>
+
+  <TabItem label="Python">
+    Python extensions use [`aspect_rules_py` virtual environments](https://docs.aspect.build/rulesets/aspect_rules_py/docs/virtualenvs/). Every `py_extension` target automatically defines a `<name>_bin.venv` target that creates a real `.venv` inside your extension directory containing `moosync_edk`, `protobuf`, `.pyi` type stubs for all Moosync protos, and your extension's pip packages.
+
+    Scaffolding runs this command for you automatically. Re-run it whenever you add new pip packages or clean your workspace:
+
+    ```bash title="Terminal"
+    # 1. Create/refresh .venv inside your extension folder for moosync_edk autocomplete
+    bazel run //my_extension:my_extension_bin.venv -- --dest="$PWD/my_extension" --name=.venv
+
+    # 2. Optional: build the Moounit runner if you also want autocomplete in test.py
+    bazel build @extensions_sdk//moounit:moounit_runner
+    ```
+
+    <Tabs>
+      <TabItem label="VS Code (.vscode/settings.json)">
+        Open the command palette (`Python: Select Interpreter`) and pick `my_extension/.venv/bin/python` when editing your extension, or configure automatic `.venv` discovery:
+
+        ```json
+        {
+          // Automatically detect per-extension .venv environments
+          "python.defaultInterpreterPath": "${workspaceFolder}/my_extension/.venv/bin/python",
+          "python.analysis.languageServerMode": "full",
+          "python.useEnvironmentsExtension": true
+        }
+        ```
+      </TabItem>
+      <TabItem label="Zed (.zed/settings.json)">
+        ```json
+        {
+          "lsp": {
+            "pyright": {
+              "settings": {
+                "python": {
+                  "analysis": {
+                    // Point Pyright at your generated Bazel virtual environment
+                    "extraPaths": [
+                      "my_extension/.venv/lib/python3.11/site-packages"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+        ```
+      </TabItem>
+    </Tabs>
+  </TabItem>
+
+  <TabItem label="TypeScript">
+    TypeScript extensions use [`aspect_rules_js`](https://docs.aspect.build/rulesets/aspect_rules_js/). Every `js_extension` rule exposes a `:pnpm` Bazel target that runs the pinned hermetic `pnpm` binary without requiring Node.js or `pnpm` on your host system.
+
+    Scaffolding runs `pnpm install` automatically, and your generated `tsconfig.json` already maps `"wasm-extension-js"` to Bazel's output directory. Run the two commands below whenever you clone a fresh workspace or add npm dependencies:
+
+    ```bash title="Terminal"
+    # 1. Link node_modules and update pnpm-lock.yaml using Bazel's hermetic pnpm
+    bazel run //my_extension:pnpm -- install
+
+    # 2. Build once so wasm-extension-js and generated Protobuf .d.ts files exist in bazel-bin
+    bazel build //my_extension:my_extension
+    ```
+
+    After the build completes, restart the TypeScript server in VS Code (`TypeScript: Restart TS Server`) or Zed (`editor: restart language server`) so it picks up the generated `.d.ts` declarations under `bazel-bin/`.
+  </TabItem>
+</Tabs>

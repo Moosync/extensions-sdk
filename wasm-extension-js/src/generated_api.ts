@@ -119,7 +119,7 @@ export async function systemTime(req?: SystemTimeRequest): Promise<SystemTimeRes
 }
 
 /**
- * Opens a client socket at the specified path and returns a file descriptor handle.
+ * Opens a client socket at the specified path and returns a handle. Requires `allowed_paths`.
  */
 export async function hostOpenClientFd(req?: OpenClientFdRequest): Promise<OpenClientFdResponse | undefined> {
   const response = await sendMainCommand(
@@ -173,7 +173,7 @@ export async function hostReadSock(req?: ReadSockRequest): Promise<ReadSockRespo
 }
 
 /**
- * Executes a batch of HTTP requests via the host network runner.
+ * Executes a batch of HTTP requests on the host. Requires `allowed_hosts`.
  */
 export async function hostBatchHttpRequest(req?: BatchHttpRequest): Promise<BatchHttpResponse | undefined> {
   const response = await sendMainCommand(
@@ -695,7 +695,7 @@ export async function hostSetCache(req?: SetCacheRequest): Promise<SetCacheRespo
 }
 
 /**
- * Spawns a child process on the host system within permitted binary limits.
+ * Spawns a child process on the host. Requires `binaries` and matching `allowed_paths`.
  */
 export async function hostSpawnProcess(req?: SpawnProcessRequest): Promise<SpawnProcessResponse | undefined> {
   const response = await sendMainCommand(
@@ -803,7 +803,7 @@ export async function notifyPlayerEvent(req?: NotifyPlayerEventRequest): Promise
 }
 
 /**
- * Establishes a WebSocket client connection to a remote WebSocket server.
+ * Opens a WebSocket client connection on the host. Requires `allowed_hosts`.
  */
 export async function hostWsConnect(req?: WsConnectRequest): Promise<WsConnectResponse | undefined> {
   const response = await sendMainCommand(

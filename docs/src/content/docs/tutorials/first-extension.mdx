@@ -1,0 +1,143 @@
+---
+title: Building Your First Extension
+description: Wire up a minimal extension entrypoint, compile it to WebAssembly with Bazel, and locate the packaged .msxt archive.
+---
+
+import { Tabs, TabItem } from "@astrojs/starlight/components";
+import ExampleCode from "../../../components/ExampleCode.astro";
+
+Every Moosync extension combines two pieces: a Bazel build rule in `BUILD` that generates `manifest.pb`, and an entrypoint function in your source file that registers your extension handler when Moosync starts. In this tutorial, you will inspect both files side by side, compile your extension into a `.msxt` package, and find the output path printed by Bazel so you can load it in Moosync.
+
+## Inspect the Build Rule and Entrypoint
+
+Switch to your language below, then toggle between the `BUILD` tab and the source file tab to see how the build metadata connects to your code entrypoint.
+
+<Tabs syncKey="lang">
+  <TabItem label="Rust">
+    In Rust, your struct implements every guest service trait (traits you do not use provide default no-op implementations) and registers itself inside an exported `init` function.
+
+    <Tabs>
+      <TabItem label="BUILD">
+        <ExampleCode file="rs/BUILD" lang="starlark" anchor="build_rule" />
+      </TabItem>
+      <TabItem label="src/lib.rs">
+        <ExampleCode file="rs/lib.rs" lang="rust" anchor="first_extension" />
+      </TabItem>
+    </Tabs>
+  </TabItem>
+
+  <TabItem label="Go">
+    In Go, your struct only needs to implement the service methods matching your declared scopes. Register an instance inside a `//go:wasmexport entry` function and keep an empty `main()` function so `rules_go` links the WASI module cleanly.
+
+    <Tabs>
+      <TabItem label="BUILD">
+        <ExampleCode file="go/BUILD" lang="starlark" anchor="build_rule" />
+      </TabItem>
+      <TabItem label="main.go">
+        <ExampleCode file="go/main.go" lang="go" anchor="first_extension" />
+      </TabItem>
+    </Tabs>
+  </TabItem>
+
+  <TabItem label="Python">
+    In Python, your entrypoint module (`main.py` by default) subclasses `Extension` and calls `register_extension(...)` inside `entry()`.
+
+    <Tabs>
+      <TabItem label="BUILD">
+        <ExampleCode file="py/BUILD" lang="starlark" anchor="build_rule" />
+      </TabItem>
+      <TabItem label="main.py">
+        <ExampleCode file="py/main.py" lang="python" anchor="first_extension" />
+      </TabItem>
+    </Tabs>
+  </TabItem>
+
+  <TabItem label="TypeScript">
+    In TypeScript, re-export `handle_extension_command` from `wasm-extension-js` so Extism can dispatch incoming commands, and export an `entry()` function that initializes your handlers.
+
+    <Tabs>
+      <TabItem label="BUILD">
+        <ExampleCode file="js/BUILD" lang="starlark" anchor="build_rule" />
+      </TabItem>
+      <TabItem label="src/index.ts">
+        <ExampleCode file="js/index.ts" lang="ts" anchor="first_extension" />
+      </TabItem>
+    </Tabs>
+  </TabItem>
+</Tabs>
+
+## Build and Locate the `.msxt` Package
+
+Compile and package your extension with `bazel build`. When the build finishes, Bazel prints the exact paths of all generated artifacts right under `up-to-date:`.
+
+<Tabs syncKey="lang">
+  <TabItem label="Rust">
+    ```bash title="Terminal"
+    # Compile the Rust WASI binary, generate manifest.pb, and package the .msxt archive
+    bazel build //rust_sample:rust_sample
+    ```
+
+    ```text title="Build output"
+    INFO: Analyzed target //rust_sample:rust_sample (42 packages loaded, 814 targets configured).
+    INFO: Found 1 target...
+    Target //rust_sample:rust_sample up-to-date:
+      bazel-bin/rust_sample/rust_sample.wasm
+      bazel-bin/rust_sample/rust_sample_manifest_pb/manifest.pb
+      bazel-bin/rust_sample/app.moosync.sample_rust-universal.msxt
+    INFO: Build completed successfully, 6 total actions
+    ```
+  </TabItem>
+
+  <TabItem label="Go">
+    ```bash title="Terminal"
+    # Compile the Go WASI binary, generate manifest.pb, and package the .msxt archive
+    bazel build //go_sample:go_sample
+    ```
+
+    ```text title="Build output"
+    INFO: Analyzed target //go_sample:go_sample (38 packages loaded, 692 targets configured).
+    INFO: Found 1 target...
+    Target //go_sample:go_sample up-to-date:
+      bazel-bin/go_sample/go_sample.wasm
+      bazel-bin/go_sample/go_sample_manifest_pb/manifest.pb
+      bazel-bin/go_sample/app.moosync.sample_go-universal.msxt
+    INFO: Build completed successfully, 5 total actions
+    ```
+  </TabItem>
+
+  <TabItem label="Python">
+    ```bash title="Terminal"
+    # Bundle Python sources into WASI, generate manifest.pb, and package the .msxt archive
+    bazel build //py_sample:py_sample
+    ```
+
+    ```text title="Build output"
+    INFO: Analyzed target //py_sample:py_sample (31 packages loaded, 540 targets configured).
+    INFO: Found 1 target...
+    Target //py_sample:py_sample up-to-date:
+      bazel-bin/py_sample/py_sample.wasm
+      bazel-bin/py_sample/py_sample_manifest_pb/manifest.pb
+      bazel-bin/py_sample/app.moosync.sample_python-universal.msxt
+    INFO: Build completed successfully, 5 total actions
+    ```
+  </TabItem>
+
+  <TabItem label="TypeScript">
+    ```bash title="Terminal"
+    # Bundle TypeScript into QuickJS WASI, generate manifest.pb, and package the .msxt archive
+    bazel build //js_sample:js_sample
+    ```
+
+    ```text title="Build output"
+    INFO: Analyzed target //js_sample:js_sample (47 packages loaded, 910 targets configured).
+    INFO: Found 1 target...
+    Target //js_sample:js_sample up-to-date:
+      bazel-bin/js_sample/js_sample.wasm
+      bazel-bin/js_sample/js_sample_manifest_pb/manifest.pb
+      bazel-bin/js_sample/app.moosync.sample_js-universal.msxt
+    INFO: Build completed successfully, 7 total actions
+    ```
+  </TabItem>
+</Tabs>
+
+Look for the line ending in `.msxt` in Bazel's output (for example `bazel-bin/rust_sample/app.moosync.sample_rust-universal.msxt`). Copy that file path and open **Settings -> Extensions -> Install from file** inside Moosync to sideload and test your package immediately.

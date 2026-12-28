@@ -1,3 +1,9 @@
+"""Spawn and control permitted native child processes on the host.
+
+Executables must be declared in `binaries` with a matching directory in
+`allowed_paths`.
+"""
+
 from collections.abc import Callable
 from core.types.protos import extensions_pb2
 from moosync_edk.generated_api import (
@@ -17,6 +23,7 @@ class _ProcessHandlers:
 
 
 class ChildProcess:
+    """Handle to a child process managed by the host."""
     _handlers: dict[int, _ProcessHandlers] = {}
 
     def __init__(self, process_id: int, pid: int):
@@ -40,6 +47,7 @@ class ChildProcess:
                 entry.on_exit(req.exited)
 
     def write_stdin(self, data: bytes | str) -> int:
+        """Writes bytes or UTF-8 text to the child process's stdin."""
         if isinstance(data, str):
             data = data.encode("utf-8")
         req = extensions_pb2.WriteProcessStdinRequest(
@@ -50,6 +58,7 @@ class ChildProcess:
         return resp.bytes_written if resp else 0
 
     def read_stdout(self, max_bytes: int | None = None) -> bytes:
+        """Reads buffered stdout bytes, optionally capped at `max_bytes`."""
         kwargs: dict[str, int] = {"process_id": self.id}
         if max_bytes is not None:
             kwargs["max_bytes"] = max_bytes
@@ -58,28 +67,34 @@ class ChildProcess:
         return resp.data if resp else b""
 
     def read_stdout_string(self, max_bytes: int | None = None) -> str:
+        """Reads buffered stdout bytes decoded as UTF-8 text."""
         data = self.read_stdout(max_bytes)
         return data.decode("utf-8", errors="replace")
 
     def on_stdout(self, callback: Callable[[bytes], None]) -> None:
+        """Registers a callback for debounced stdout chunks from the host."""
         entry = ChildProcess._handlers.setdefault(self.id, _ProcessHandlers())
         entry.on_stdout = callback
 
     def on_stderr(self, callback: Callable[[bytes], None]) -> None:
+        """Registers a callback for debounced stderr chunks from the host."""
         entry = ChildProcess._handlers.setdefault(self.id, _ProcessHandlers())
         entry.on_stderr = callback
 
     def on_exit(self, callback: Callable[[int], None]) -> None:
+        """Registers a callback invoked with the exit code when the process exits."""
         entry = ChildProcess._handlers.setdefault(self.id, _ProcessHandlers())
         entry.on_exit = callback
 
     def kill(self) -> bool:
+        """Removes callbacks and terminates the child process on the host."""
         ChildProcess._handlers.pop(self.id, None)
         req = extensions_pb2.KillProcessRequest(process_id=self.id)
         resp = host_kill_process(req)
         return resp.success if resp else False
 
     def get_status(self) -> tuple[bool, int | None]:
+        """Returns `(is_running, exit_code)` for the host process."""
         req = extensions_pb2.GetProcessStatusRequest(process_id=self.id)
         resp = host_get_process_status(req)
         if resp:
@@ -92,6 +107,7 @@ def spawn_process(
     args: list[str] | None = None,
     env: dict[str, str] | None = None,
 ) -> ChildProcess:
+    """Spawns a permitted binary on the host and returns its `ChildProcess` handle."""
     req = extensions_pb2.SpawnProcessRequest(
         path=path,
         args=args or [],

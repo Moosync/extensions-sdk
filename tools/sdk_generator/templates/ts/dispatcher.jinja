@@ -14,6 +14,9 @@ import { {{ m.sdk_manager.ts }} } from "{{ m.sdk_manager.ts_module }}";
 {% endfor %}
 
 {% for s in guest_services %}
+/**
+ * Guest service interface for `{{ s.name }}` callbacks dispatched by the host.
+ */
 export interface {{ s.trait_name }} {
 {% for m in s.methods %}
 {% if m.doc %}
@@ -27,6 +30,9 @@ export interface {{ s.trait_name }} {
 {% endfor %}
 }
 
+/**
+ * Request and response type map for `{{ s.name }}` events registered with `on()`.
+ */
 export interface {{ s.trait_name }}Events {
 {% for m in s.methods %}
 {% if m.doc %}
@@ -40,18 +46,30 @@ export interface {{ s.trait_name }}Events {
 }
 
 {% endfor %}
+/**
+ * Combined interface of every guest service implemented by an extension object.
+ */
 export interface Extension extends
 {% for s in guest_services %}
   {{ s.trait_name }}{% if not loop.last %},{% endif %}
 {% endfor %}
 {}
 
+/**
+ * Combined map of every incoming event name to its request and response types.
+ */
 export interface ExtensionEventMap extends
 {% for s in guest_services %}
   {{ s.trait_name }}Events{% if not loop.last %},{% endif %}
 {% endfor %}
 {}
 
+/**
+ * Routes SDK-managed internal events (such as WebSocket and child process events).
+ *
+ * Returns a response when the event was handled, or `undefined` to fall through
+ * to user callbacks.
+ */
 export async function handleInternalEvent(
   command: ExtensionCommand,
 ): Promise<ExtensionCommandResponse | undefined> {

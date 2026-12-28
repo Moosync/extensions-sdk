@@ -1,0 +1,426 @@
+---
+title: Native Binaries, Hashes & Child Processes
+description: Ship or hash native helper binaries, spawn permitted child processes from your extension, and automate hash updates in CI.
+---
+
+import { Tabs, TabItem } from "@astrojs/starlight/components";
+
+Extensions that need a native helper daemon or audio decoder (such as a standalone media helper or a custom shared-memory audio sink) cannot execute arbitrary binaries on the user's machine. Moosync verifies cryptographic hashes at two stages: every file inside `.msxt` must match `build.file_hashes` on install, and every executable spawned via `spawn_process` must match a SHA-256, SHA-512, or MD5 digest declared under `binaries` in `manifest.pb`.
+
+## Option 1: Bundle a Binary with `data` and `bundle_file`
+
+When you compile or ship a helper binary as part of your Bazel build, pass its target in the extension rule's `data` attribute and reference its filename with `"bundle_file"` inside `binaries`. At build time, `gen_manifest.py` copies the binary into `.msxt`, records its package hash, and automatically populates `sha256`, `sha512`, and `md5` in `permissions.binaries`.
+
+```starlark title="my_extension/BUILD"
+load("@extensions_sdk//:defs.bzl", "rust_extension")
+
+rust_extension(
+    name = "my_extension",
+    srcs = glob(["src/**/*.rs"]),
+    package_name = "app.moosync.my_extension",
+    display_name = "My Extension",
+    version = "0.1.0",
+    # 1. Include the native binary target in `data` so Bazel packages it into .msxt
+    data = ["//my_extension/helper:audio_helper"],
+    # 2. Mount both {EXT_DIR} (where .msxt extracts) and {DATA_DIR}/bin (execution dir)
+    allowed_paths = {
+        "{EXT_DIR}": "/ext",
+        "{DATA_DIR}/bin": "/cache/bin",
+    },
+    # 3. Point `bundle_file` at the binary basename to compute hashes automatically
+    binaries = {
+        "audio_helper": {
+            "path": "{DATA_DIR}/bin/audio_helper",
+            "bundle_file": "audio_helper",
+            "justification": "Decode encrypted audio streams for local playback",
+        },
+    },
+)
+```
+
+Keep two validation rules in mind when using `bundle_file`:
+
+- Do not specify explicit `sha256`, `sha512`, or `md5` values alongside `bundle_file` on the same binary entry; `gen_manifest.py` rejects mixed definitions so stale manual hashes cannot override the bundled file.
+- Always list the parent directory of `path` (for example `"{DATA_DIR}/bin"`) inside `allowed_paths`.
+
+## Option 2: Declare Hashes for Downloaded Binaries
+
+If your extension downloads a third-party binary on demand at runtime instead of shipping it inside `.msxt`, compute its hashes ahead of time using the SDK's `hash_binary` CLI tool:
+
+```bash title="Terminal"
+# Compute SHA-256, SHA-512, and MD5 digests and print a ready-to-paste BUILD snippet
+bazel run @extensions_sdk//tools:hash_binary -- /path/to/media-helper \
+  --name media-helper \
+  --path "{DATA_DIR}/bin/media-helper" \
+  --justification "Extract playable audio stream URLs"
+```
+
+Paste the generated `binaries = { ... }` dictionary into your `BUILD` rule, make sure `"{DATA_DIR}/bin"` is covered by `allowed_paths`, and bump your extension's `version` whenever you update those hashes so registries publish a new `.msxt` package. You can keep several versioned entries in `binaries` at once so users on slightly older cached binaries continue working during rollouts.
+
+## Spawn and Control Child Processes
+
+Once your binary is listed in `binaries` and its directory is mapped in `allowed_paths`, launch it using its **virtual guest path** (such as `"/cache/bin/audio_helper"`) through `spawn_process` / `api.SpawnProcess` / `spawnProcess`. The host verifies the executable's hash before launching it and returns a `ChildProcess` handle with two ways to interact:
+
+- **Event-driven streaming**: Attach `on_stdout`, `on_stderr`, and `on_exit` callbacks to receive debounced output chunks and exit codes pushed from the host automatically.
+- **Direct I/O and lifecycle control**: Write to stdin with `write_stdin`, pull buffered output with `read_stdout` or `read_stdout_string`, poll health with `get_status`, and stop the process with `kill`.
+
+<Tabs syncKey="lang">
+  <TabItem label="Rust">
+    <Tabs>
+      <TabItem label="BUILD">
+        ```starlark
+        load("@extensions_sdk//:defs.bzl", "rust_extension")
+
+        rust_extension(
+            name = "helper_extension",
+            srcs = ["src/lib.rs"],
+            package_name = "app.moosync.helper_extension",
+            display_name = "Helper Extension",
+            version = "0.1.0",
+            # Bundle the native binary and map its runtime execution directory
+            data = ["//helper_extension/helper:audio_helper"],
+            allowed_paths = {
+                "{EXT_DIR}": "/ext",
+                "{DATA_DIR}/bin": "/cache/bin",
+            },
+            # Moosync verifies this binary's hash before allowing spawn_process()
+            binaries = {
+                "audio_helper": {
+                    "path": "{DATA_DIR}/bin/audio_helper",
+                    "bundle_file": "audio_helper",
+                    "justification": "Decode audio streams for playback",
+                },
+            },
+        )
+        ```
+      </TabItem>
+      <TabItem label="src/lib.rs">
+        ```rust
+        use std::collections::HashMap;
+        use std::sync::{LazyLock, Mutex};
+        use moosync_edk::api::MoosyncResult;
+        use moosync_edk::{info, warn};
+        use moosync_edk::process::{ChildProcess, spawn_process};
+
+        // Store long-lived ChildProcess handles so Drop does not kill the helper early
+        static ACTIVE_HELPER: LazyLock<Mutex<Option<ChildProcess>>> =
+            LazyLock::new(|| Mutex::new(None));
+
+        pub fn start_helper() -> MoosyncResult<()> {
+            let env = HashMap::from([("LOG_LEVEL".to_string(), "info".to_string())]);
+
+            // Spawn using the virtual path mapped in allowed_paths
+            let proc = spawn_process("/cache/bin/audio_helper", &["--mode", "ipc"], &env)?;
+            info!("Spawned audio_helper (handle={}, pid={})", proc.id, proc.pid);
+
+            // Stream debounced stdout/stderr chunks and exit notifications
+            proc.on_stdout(|chunk| {
+                info!("helper stdout: {}", String::from_utf8_lossy(chunk));
+            });
+            proc.on_stderr(|chunk| {
+                warn!("helper stderr: {}", String::from_utf8_lossy(chunk));
+            });
+            proc.on_exit(|code| {
+                info!("helper exited with code {code}");
+                *ACTIVE_HELPER.lock().unwrap() = None;
+            });
+
+            // Interact directly with stdin, buffered stdout, and process status
+            proc.write_stdin(b"status\n")?;
+            let output = proc.read_stdout_string(Some(4096))?;
+            let (is_running, exit_code) = proc.get_status()?;
+            info!("running={is_running} exit_code={exit_code:?} initial_output={output}");
+
+            *ACTIVE_HELPER.lock().unwrap() = Some(proc);
+            Ok(())
+        }
+
+        pub fn stop_helper() -> MoosyncResult<bool> {
+            match ACTIVE_HELPER.lock().unwrap().take() {
+                Some(proc) => proc.kill(),
+                None => Ok(false),
+            }
+        }
+        ```
+      </TabItem>
+    </Tabs>
+  </TabItem>
+
+  <TabItem label="Go">
+    <Tabs>
+      <TabItem label="BUILD">
+        ```starlark
+        load("@extensions_sdk//:defs.bzl", "go_extension")
+
+        go_extension(
+            name = "helper_extension",
+            srcs = ["main.go"],
+            package_name = "app.moosync.helper_extension",
+            display_name = "Helper Extension",
+            version = "0.1.0",
+            # Bundle the native binary and map its runtime execution directory
+            data = ["//helper_extension/helper:audio_helper"],
+            allowed_paths = {
+                "{EXT_DIR}": "/ext",
+                "{DATA_DIR}/bin": "/cache/bin",
+            },
+            # Moosync verifies this binary's hash before allowing api.SpawnProcess()
+            binaries = {
+                "audio_helper": {
+                    "path": "{DATA_DIR}/bin/audio_helper",
+                    "bundle_file": "audio_helper",
+                    "justification": "Decode audio streams for playback",
+                },
+            },
+        )
+        ```
+      </TabItem>
+      <TabItem label="main.go">
+        ```go
+        package main
+
+        import (
+        	"sync"
+
+        	"github.com/Moosync/extensions-sdk/wasm-extension-go/pkg/api"
+        )
+
+        var (
+        	helperMu     sync.Mutex
+        	activeHelper *api.ChildProcess
+        )
+
+        func startHelper() error {
+        	env := map[string]string{"LOG_LEVEL": "info"}
+
+        	// Spawn using the virtual path mapped in allowed_paths
+        	proc, err := api.SpawnProcess("/cache/bin/audio_helper", []string{"--mode", "ipc"}, env)
+        	if err != nil {
+        		return err
+        	}
+        	api.LogInfo("Spawned audio_helper (handle=%d, pid=%d)", proc.ID, proc.PID)
+
+        	// Register callbacks for streaming stdout/stderr and exit codes
+        	proc.OnStdout(func(chunk []byte) {
+        		api.LogInfo("helper stdout: %s", string(chunk))
+        	})
+        	proc.OnStderr(func(chunk []byte) {
+        		api.LogWarn("helper stderr: %s", string(chunk))
+        	})
+        	proc.OnExit(func(code int32) {
+        		api.LogInfo("helper exited with code %d", code)
+        		helperMu.Lock()
+        		activeHelper = nil
+        		helperMu.Unlock()
+        	})
+
+        	// Write to stdin, read up to 4096 bytes from stdout, and poll status
+        	if _, err := proc.WriteStdin([]byte("status\n")); err != nil {
+        		return err
+        	}
+        	output, err := proc.ReadStdoutString(4096)
+        	if err != nil {
+        		return err
+        	}
+        	isRunning, exitCode, err := proc.GetStatus()
+        	if err != nil {
+        		return err
+        	}
+        	api.LogInfo("running=%v exit_code=%v initial_output=%s", isRunning, exitCode, output)
+
+        	helperMu.Lock()
+        	activeHelper = proc
+        	helperMu.Unlock()
+        	return nil
+        }
+
+        func stopHelper() (bool, error) {
+        	helperMu.Lock()
+        	proc := activeHelper
+        	activeHelper = nil
+        	helperMu.Unlock()
+        	if proc == nil {
+        		return false, nil
+        	}
+        	return proc.Kill()
+        }
+        ```
+      </TabItem>
+    </Tabs>
+  </TabItem>
+
+  <TabItem label="Python">
+    <Tabs>
+      <TabItem label="BUILD">
+        ```starlark
+        load("@extensions_sdk//:defs.bzl", "py_extension")
+
+        py_extension(
+            name = "helper_extension",
+            srcs = ["main.py"],
+            main = "main.py",
+            package_name = "app.moosync.helper_extension",
+            display_name = "Helper Extension",
+            version = "0.1.0",
+            # Bundle the native binary and map its runtime execution directory
+            data = ["//helper_extension/helper:audio_helper"],
+            allowed_paths = {
+                "{EXT_DIR}": "/ext",
+                "{DATA_DIR}/bin": "/cache/bin",
+            },
+            # Moosync verifies this binary's hash before allowing spawn_process()
+            binaries = {
+                "audio_helper": {
+                    "path": "{DATA_DIR}/bin/audio_helper",
+                    "bundle_file": "audio_helper",
+                    "justification": "Decode audio streams for playback",
+                },
+            },
+        )
+        ```
+      </TabItem>
+      <TabItem label="main.py">
+        ```python
+        from moosync_edk import ChildProcess, spawn_process
+
+        active_helper: ChildProcess | None = None
+
+
+        def start_helper() -> ChildProcess:
+            global active_helper
+
+            # Spawn using the virtual path mapped in allowed_paths
+            proc = spawn_process(
+                "/cache/bin/audio_helper",
+                args=["--mode", "ipc"],
+                env={"LOG_LEVEL": "info"},
+            )
+            print(f"Spawned audio_helper (handle={proc.id}, pid={proc.pid})")
+
+            # Stream debounced output chunks and exit notifications
+            def on_exit(code: int) -> None:
+                global active_helper
+                print(f"helper exited with code {code}")
+                active_helper = None
+
+            proc.on_stdout(lambda chunk: print(f"helper stdout: {chunk.decode('utf-8', errors='replace')}"))
+            proc.on_stderr(lambda chunk: print(f"helper stderr: {chunk.decode('utf-8', errors='replace')}"))
+            proc.on_exit(on_exit)
+
+            # Write to stdin, read buffered stdout, and check process status
+            proc.write_stdin("status\n")
+            output = proc.read_stdout_string(max_bytes=4096)
+            is_running, exit_code = proc.get_status()
+            print(f"running={is_running} exit_code={exit_code} initial_output={output}")
+
+            active_helper = proc
+            return proc
+
+
+        def stop_helper() -> bool:
+            global active_helper
+            if active_helper is None:
+                return False
+            proc = active_helper
+            active_helper = None
+            return proc.kill()
+        ```
+      </TabItem>
+    </Tabs>
+  </TabItem>
+
+  <TabItem label="TypeScript">
+    <Tabs>
+      <TabItem label="BUILD">
+        ```starlark
+        load("@extensions_sdk//:defs.bzl", "js_extension")
+
+        js_extension(
+            name = "helper_extension",
+            srcs = ["src/index.ts"],
+            package_name = "app.moosync.helper_extension",
+            display_name = "Helper Extension",
+            version = "0.1.0",
+            # Bundle the native binary and map its runtime execution directory
+            data = ["//helper_extension/helper:audio_helper"],
+            allowed_paths = {
+                "{EXT_DIR}": "/ext",
+                "{DATA_DIR}/bin": "/cache/bin",
+            },
+            # Moosync verifies this binary's hash before allowing spawnProcess()
+            binaries = {
+                "audio_helper": {
+                    "path": "{DATA_DIR}/bin/audio_helper",
+                    "bundle_file": "audio_helper",
+                    "justification": "Decode audio streams for playback",
+                },
+            },
+        )
+        ```
+      </TabItem>
+      <TabItem label="src/index.ts">
+        ```ts
+        import { ChildProcess, spawnProcess, handle_extension_command } from "wasm-extension-js";
+
+        export { handle_extension_command };
+
+        let activeHelper: ChildProcess | undefined;
+
+        export async function startHelper(): Promise<ChildProcess> {
+          // Spawn using the virtual path mapped in allowed_paths
+          const proc = await spawnProcess({
+            path: "/cache/bin/audio_helper",
+            args: ["--mode", "ipc"],
+            env: { LOG_LEVEL: "info" },
+          });
+          console.log(`Spawned audio_helper (handle=${proc.id}, pid=${proc.pid})`);
+
+          // Register callbacks for streaming output and exit codes
+          proc.onStdout((chunk) => {
+            console.log(`helper stdout: ${new TextDecoder().decode(chunk)}`);
+          });
+          proc.onStderr((chunk) => {
+            console.warn(`helper stderr: ${new TextDecoder().decode(chunk)}`);
+          });
+          proc.onExit((code) => {
+            console.log(`helper exited with code ${code}`);
+            activeHelper = undefined;
+          });
+
+          // Write to stdin, read buffered stdout, and query process status
+          await proc.writeStdin("status\n");
+          const output = await proc.readStdoutString(4096);
+          const { isRunning, exitCode } = await proc.getStatus();
+          console.log(`running=${isRunning} exitCode=${exitCode} initialOutput=${output}`);
+
+          activeHelper = proc;
+          return proc;
+        }
+
+        export async function stopHelper(): Promise<boolean> {
+          if (!activeHelper) return false;
+          const proc = activeHelper;
+          activeHelper = undefined;
+          return await proc.kill();
+        }
+        ```
+      </TabItem>
+    </Tabs>
+  </TabItem>
+</Tabs>
+
+:::caution[Keep Rust `ChildProcess` Handles Alive]
+In Rust, `ChildProcess` implements `Drop` to remove its callbacks and kill the host process automatically if it has not already exited or been killed. If you spawn a background daemon inside a function and let the `ChildProcess` go out of scope, it will terminate immediately. Store long-lived handles in a `static` or extension struct field so they stay alive until you explicitly call `kill()`.
+:::
+
+## Automate Upstream Hash Updates in CI
+
+When an extension depends on an upstream binary that releases frequently, manual hash updates become tedious. You can follow the updater pattern used in `moosync-exts` ([reference script](https://github.com/Moosync/moosync-exts/blob/main/spotify/tools/update_hashes.py) and [scheduled workflow](https://github.com/Moosync/moosync-exts/blob/main/.github/workflows/update_spotify_hashes.yaml)):
+
+1. The updater script downloads the latest upstream `x86_64` and `arm64` release tarballs in memory, produces 16 KB-aligned ELF copies for Android, and computes fresh `sha256`, `sha512`, and `md5` digests.
+2. It rewrites the binary hash dictionaries in `my_ext/BUILD` (retaining a rolling history of recent hashes) and increments the extension's patch `version` when `--bump-patch` is passed.
+3. A scheduled workflow runs `bazel run //my_ext:update_hashes -- --bump-patch` on a timer. If `git diff` shows changes in `my_ext/BUILD`, it commits the updated hashes and triggers the release workflow automatically.
+
+:::tip[Android 16 KB ELF Alignment]
+Android 15+ devices using 16 KB memory pages refuse to load native 64-bit ELF executables or `.so` libraries whose `PT_LOAD` segments are only 4 KB aligned. Ensure prebuilt Linux/Android binaries for `android/x86_64` or `android/aarch64` are linked with 16 KB page alignment before computing their manifest hashes so the binary on disk matches the exact aligned bytes verified by Moosync.
+:::

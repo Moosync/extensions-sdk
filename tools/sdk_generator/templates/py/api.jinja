@@ -7,6 +7,7 @@ from . import send_main_command
 
 {% for s in guest_services %}
 class {{ s.trait_name }}(ABC):
+    """Abstract base class for {{ s.name }} callbacks dispatched by the host."""
 {% for m in s.methods %}
 {% if m.is_event %}
     def {{ m.snake_name }}(self, req: extensions_pb2.{{ m.req_type }}) -> None:
@@ -57,4 +58,5 @@ class ExtensionApi:
 
 
 class Extension({% for s in guest_services %}{{ s.trait_name }}, {% endfor %}ABC):
+    """Base class combining every guest service interface with the `api` client."""
     api: ExtensionApi = ExtensionApi()

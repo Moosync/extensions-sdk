@@ -14,15 +14,21 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
+//! Host OS and CPU architecture inspection.
+
 use crate::MoosyncError;
 use crate::api::MoosyncResult;
 
+/// Host operating system and CPU architecture reported by Moosync.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PlatformInfo {
+    /// Host OS name (for example `"linux"`, `"windows"`, `"macos"`, or `"android"`).
     pub os: String,
+    /// Host CPU architecture (for example `"x86_64"` or `"aarch64"`).
     pub arch: String,
 }
 
+/// Returns the host operating system and CPU architecture from plugin config.
 pub fn get_platform() -> MoosyncResult<PlatformInfo> {
     let os = extism_pdk::config::get("os")
         .map_err(|e| MoosyncError::String(e.to_string()))?

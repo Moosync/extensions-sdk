@@ -188,7 +188,7 @@ class GeneratedMoounitExpectationClient:
         response: extensions_pb2.OpenClientFdResponse | Callable[[], extensions_pb2.OpenClientFdResponse] | None = None,
         times: int = 1,
     ) -> None:
-        """Expects host call to open_client_fd: Opens a client socket at the specified path and returns a file descriptor handle."""
+        """Expects host call to open_client_fd: Opens a client socket at the specified path and returns a handle. Requires `allowed_paths`."""
         cmd = extensions_pb2.MainCommand(open_client_fd=req)
         res_val = response if response is not None else extensions_pb2.OpenClientFdResponse()
         res = (
@@ -236,7 +236,7 @@ class GeneratedMoounitExpectationClient:
         response: extensions_pb2.BatchHttpResponse | Callable[[], extensions_pb2.BatchHttpResponse] | None = None,
         times: int = 1,
     ) -> None:
-        """Expects host call to batch_http_request: Executes a batch of HTTP requests via the host network runner."""
+        """Expects host call to batch_http_request: Executes a batch of HTTP requests on the host. Requires `allowed_hosts`."""
         cmd = extensions_pb2.MainCommand(batch_http_request=req)
         res_val = response if response is not None else extensions_pb2.BatchHttpResponse()
         res = (
@@ -700,7 +700,7 @@ class GeneratedMoounitExpectationClient:
         response: extensions_pb2.SpawnProcessResponse | Callable[[], extensions_pb2.SpawnProcessResponse] | None = None,
         times: int = 1,
     ) -> None:
-        """Expects host call to spawn_process: Spawns a child process on the host system within permitted binary limits."""
+        """Expects host call to spawn_process: Spawns a child process on the host. Requires `binaries` and matching `allowed_paths`."""
         cmd = extensions_pb2.MainCommand(spawn_process=req)
         res_val = response if response is not None else extensions_pb2.SpawnProcessResponse()
         res = (
@@ -796,7 +796,7 @@ class GeneratedMoounitExpectationClient:
         response: extensions_pb2.WsConnectResponse | Callable[[], extensions_pb2.WsConnectResponse] | None = None,
         times: int = 1,
     ) -> None:
-        """Expects host call to ws_connect: Establishes a WebSocket client connection to a remote WebSocket server."""
+        """Expects host call to ws_connect: Opens a WebSocket client connection on the host. Requires `allowed_hosts`."""
         cmd = extensions_pb2.MainCommand(ws_connect=req)
         res_val = response if response is not None else extensions_pb2.WsConnectResponse()
         res = (

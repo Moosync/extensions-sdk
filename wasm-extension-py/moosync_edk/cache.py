@@ -1,3 +1,5 @@
+"""In-memory protobuf cache stored by the host for this extension."""
+
 from typing import Optional, Type, TypeVar
 from google.protobuf.message import Message
 from core.types.protos import extensions_pb2

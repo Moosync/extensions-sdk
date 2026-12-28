@@ -81,6 +81,11 @@ export function parseLrc(lrcText: string): Lyrics {
   });
 }
 
+/**
+ * Parses an LRC timestamp tag (`MM:SS`, `MM:SS.xx`, or `MM:SS.xxx`) into milliseconds.
+ *
+ * Returns `null` when `tag` is not a valid timestamp.
+ */
 export function parseLrcTimestamp(tag: string): bigint | null {
   const colonIdx = tag.indexOf(":");
   if (colonIdx === -1 || tag.indexOf(":", colonIdx + 1) !== -1) return null;

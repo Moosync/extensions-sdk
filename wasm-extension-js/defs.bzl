@@ -13,7 +13,6 @@ def js_wasm_extension(
         srcs = None,
         deps = [],
         data = [],
-        bundle_files = [],
         node_modules = None,
         pnpm_target = Label("@pnpm"),
         tsconfig = Label("//wasm-extension-js:tsconfig.json"),
@@ -111,7 +110,6 @@ EOF
                 Label("//wasm-extension-js:node_modules/@extism/js-pdk"),
                 Label("//wasm-extension-js:wasm_extension_js_lib"),
             ],
-            data = data,
             visibility = ["//visibility:private"],
         )
 
@@ -174,7 +172,6 @@ EOF
         srcs = srcs,
         platforms = platforms,
         data = data,
-        bundle_files = bundle_files,
         display_name = display_name,
         package_name = package_name,
         version = version,

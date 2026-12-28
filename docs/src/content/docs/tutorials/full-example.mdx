@@ -1,0 +1,60 @@
+---
+title: Full Extension Example
+description: Complete runnable sample extensions for Rust, Go, Python, and TypeScript with links to their GitHub source directories.
+---
+
+import { Tabs, TabItem } from "@astrojs/starlight/components";
+import ExampleCode from "../../../components/ExampleCode.astro";
+
+These complete sample extensions bring together build rules, entrypoint registration, search handling, host state queries, and single/batch HTTP calls. You can browse each sample directly on GitHub or inspect production extensions in [`Moosync/moosync-exts`](https://github.com/Moosync/moosync-exts):
+
+- **Rust sample on GitHub**: [`wasm-extension-rs/examples`](https://github.com/Moosync/extensions-sdk/tree/main/wasm-extension-rs/examples)
+- **Go sample on GitHub**: [`wasm-extension-go/examples`](https://github.com/Moosync/extensions-sdk/tree/main/wasm-extension-go/examples)
+- **Python sample on GitHub**: [`wasm-extension-py/examples`](https://github.com/Moosync/extensions-sdk/tree/main/wasm-extension-py/examples)
+- **TypeScript sample on GitHub**: [`wasm-extension-js/examples`](https://github.com/Moosync/extensions-sdk/tree/main/wasm-extension-js/examples)
+
+<Tabs syncKey="lang">
+  <TabItem label="Rust">
+    <Tabs>
+      <TabItem label="BUILD">
+        <ExampleCode file="rs/BUILD" lang="starlark" anchor="build_rule" />
+      </TabItem>
+      <TabItem label="src/lib.rs">
+        <ExampleCode file="rs/lib.rs" lang="rust" />
+      </TabItem>
+    </Tabs>
+  </TabItem>
+
+  <TabItem label="Go">
+    <Tabs>
+      <TabItem label="BUILD">
+        <ExampleCode file="go/BUILD" lang="starlark" anchor="build_rule" />
+      </TabItem>
+      <TabItem label="main.go">
+        <ExampleCode file="go/main.go" lang="go" />
+      </TabItem>
+    </Tabs>
+  </TabItem>
+
+  <TabItem label="Python">
+    <Tabs>
+      <TabItem label="BUILD">
+        <ExampleCode file="py/BUILD" lang="starlark" anchor="build_rule" />
+      </TabItem>
+      <TabItem label="main.py">
+        <ExampleCode file="py/main.py" lang="python" />
+      </TabItem>
+    </Tabs>
+  </TabItem>
+
+  <TabItem label="TypeScript">
+    <Tabs>
+      <TabItem label="BUILD">
+        <ExampleCode file="js/BUILD" lang="starlark" anchor="build_rule" />
+      </TabItem>
+      <TabItem label="src/index.ts">
+        <ExampleCode file="js/index.ts" lang="ts" />
+      </TabItem>
+    </Tabs>
+  </TabItem>
+</Tabs>

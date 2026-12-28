@@ -14,6 +14,12 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
+//! Spawn and control permitted native child processes on the host.
+//!
+//! Executables must be declared in `binaries` with a matching directory in
+//! `allowed_paths`. Dropping a [`ChildProcess`] kills the running host process
+//! and removes its callbacks.
+
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, LazyLock, Mutex};
@@ -63,8 +69,14 @@ fn kill_process_on_host(process_id: u64) -> MoosyncResult<bool> {
     Ok(true)
 }
 
+/// Handle to a child process managed by the host.
+///
+/// Implements [`Drop`] to remove registered callbacks and terminate the process
+/// on the host if it has not already exited or been killed.
 pub struct ChildProcess {
+    /// Host-assigned logical process handle ID.
     pub id: usize,
+    /// Operating system process ID reported by the host.
     pub pid: u32,
     terminated: Arc<AtomicBool>,
 }
@@ -128,6 +140,7 @@ impl ChildProcess {
         f(entry);
     }
 
+    /// Registers a callback for debounced stdout chunks from the host.
     pub fn on_stdout<F>(&self, callback: F)
     where
         F: Fn(&[u8]) + Send + Sync + 'static,
@@ -135,6 +148,7 @@ impl ChildProcess {
         self.update_handlers(|entry| entry.on_stdout = Some(Arc::new(callback)));
     }
 
+    /// Registers a callback for debounced stderr chunks from the host.
     pub fn on_stderr<F>(&self, callback: F)
     where
         F: Fn(&[u8]) + Send + Sync + 'static,
@@ -142,6 +156,7 @@ impl ChildProcess {
         self.update_handlers(|entry| entry.on_stderr = Some(Arc::new(callback)));
     }
 
+    /// Registers a callback invoked with the exit code when the process exits.
     pub fn on_exit<F>(&self, callback: F)
     where
         F: Fn(i32) + Send + Sync + 'static,
@@ -149,6 +164,7 @@ impl ChildProcess {
         self.update_handlers(|entry| entry.on_exit = Some(Arc::new(callback)));
     }
 
+    /// Writes `data` to the process's stdin and returns the bytes written.
     pub fn write_stdin(&self, data: &[u8]) -> MoosyncResult<u64> {
         let req = WriteProcessStdinRequest {
             process_id: self.id as u64,
@@ -158,6 +174,7 @@ impl ChildProcess {
         Ok(resp.bytes_written)
     }
 
+    /// Reads buffered stdout bytes from the process, optionally capped at `max_bytes`.
     pub fn read_stdout(&self, max_bytes: Option<u64>) -> MoosyncResult<Vec<u8>> {
         let req = ReadProcessStdoutRequest {
             process_id: self.id as u64,
@@ -167,11 +184,13 @@ impl ChildProcess {
         Ok(resp.data)
     }
 
+    /// Reads buffered stdout bytes and decodes them as UTF-8.
     pub fn read_stdout_string(&self, max_bytes: Option<u64>) -> MoosyncResult<String> {
         let bytes = self.read_stdout(max_bytes)?;
         String::from_utf8(bytes).map_err(|e| MoosyncError::String(e.to_string()))
     }
 
+    /// Removes registered callbacks and terminates the host process.
     pub fn kill(&self) -> MoosyncResult<bool> {
         remove_process_handlers(self.id as u64);
         let killed = kill_process_on_host(self.id as u64)?;
@@ -179,6 +198,7 @@ impl ChildProcess {
         Ok(killed)
     }
 
+    /// Returns `(is_running, exit_code)` for the host process.
     pub fn get_status(&self) -> MoosyncResult<(bool, Option<i32>)> {
         let req = GetProcessStatusRequest {
             process_id: self.id as u64,
@@ -200,6 +220,9 @@ impl Drop for ChildProcess {
     }
 }
 
+/// Spawns a permitted binary on the host and returns its [`ChildProcess`] handle.
+///
+/// The binary hash and directory are checked against the manifest before launch.
 pub fn spawn_process(
     path: impl Into<String>,
     args: &[impl AsRef<str>],

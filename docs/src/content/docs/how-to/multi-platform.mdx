@@ -1,0 +1,154 @@
+---
+title: Multi-Platform Builds & Cross-Compilation
+description: Package OS- and architecture-specific .msxt archives with automatic Bazel platform transitions and detect the host OS at runtime.
+---
+
+import { Tabs, TabItem } from "@astrojs/starlight/components";
+
+Pure WebAssembly extensions only need a single universal `.msxt` package because the compiled `.wasm` module runs identically on Linux, Windows, macOS, and Android. When your extension bundles native helper binaries in `data` or needs different binary allowlists per operating system, add the `platforms` dictionary to your extension rule so Bazel produces a dedicated `.msxt` archive for each target OS and CPU architecture.
+
+## Configure Multi-Platform Variants (`platforms`)
+
+Add a `platforms` dictionary to `rust_extension`, `go_extension`, `py_extension`, or `js_extension`. Each key uses `<os>/<arch>` (or `<os>` when the architecture is `universal`), and each value overrides `data`, `binaries`, `allowed_paths`, `allowed_hosts`, `webview_keys`, or `srcs` for that target:
+
+```starlark title="my_extension/BUILD"
+load("@extensions_sdk//:defs.bzl", "rust_extension")
+
+rust_extension(
+    name = "my_extension",
+    srcs = glob(["src/**/*.rs"]),
+    package_name = "app.moosync.my_extension",
+    display_name = "My Extension",
+    version = "0.2.0",
+    allowed_paths = {
+        "{EXT_DIR}": "/ext",
+        "{DATA_DIR}/bin": "/cache/bin",
+    },
+    # Build separate .msxt packages per OS/arch while sharing the compiled .wasm module
+    platforms = {
+        "linux/x86_64": {
+            "binaries": _LINUX_X86_64_BINS,
+        },
+        "android/aarch64": {
+            # Targets in `data` automatically cross-compile for @moosync//:android_arm64
+            "data": ["//my_extension/aaudio_sink:aaudio_sink"],
+            "binaries": _ANDROID_ARM64_BINS,
+        },
+    },
+)
+```
+
+## Automatic Bazel Platform Transitions
+
+You do not need to pass `--platforms=...` on the command line when running `bazel build //my_extension:my_extension`. Whenever a `platforms` entry includes Bazel targets in `"data"`, the SDK automatically applies a Bazel configuration transition that cross-compiles those `data` targets using Moosync's built-in platform definitions:
+
+| `platforms` Key in `BUILD` | Automatic Bazel Target Platform Used for `data` |
+| :--- | :--- |
+| `"linux/x86_64"` | `@moosync//:linux_x86_64` |
+| `"macos/x86_64"` | `@moosync//:macos_x86_64` |
+| `"windows/x86_64"` | `@moosync//:windows_x86_64_gnu` |
+| `"android/x86_64"` | `@moosync//:android_x86_64` |
+| `"android/aarch64"` | `@moosync//:android_arm64` |
+
+Valid OS names are `linux`, `windows`, `macos`, `android`, `ios`, `freebsd`, and `universal`. Valid architectures are `x86_64`, `aarch64`, `x86`, `arm`, and `universal`.
+
+If you are cross-compiling `data` targets for an OS/architecture pair outside the table above (such as `linux/aarch64` or `freebsd/x86_64`), pass `"platform"` inside that variant's dictionary to tell Bazel which custom `platform(...)` target to transition into:
+
+```starlark title="my_extension/BUILD"
+    platforms = {
+        "linux/aarch64": {
+            # Override the transition target for an OS/arch pair not in the built-in map
+            "platform": "//platforms:linux_arm64_zig",
+            "data": ["//my_extension/helper:helper_bin"],
+            "binaries": _LINUX_ARM64_BINS,
+        },
+    },
+```
+
+:::caution[Mutual Exclusion Rule]
+An overridable attribute (`srcs`, `data`, `binaries`, `allowed_paths`, `allowed_hosts`, or `webview_keys`) can be set either at the top level of the extension rule **or** inside `platforms[key]`, never in both places at once. Setting the same attribute at both levels fails Bazel analysis immediately so shared defaults cannot accidentally collide with per-platform overrides.
+:::
+
+## Output `.msxt` Filenames
+
+Each variant produces its own `.msxt` archive named after its target OS and architecture. When you build a registry `manifest.pb`, `gen_manifest.py` merges all of them back under one `package_name` entry:
+
+| Variant Configuration | Generated `.msxt` Archive Name |
+| :--- | :--- |
+| Universal (no `platforms` dict) | `<package_name>-universal.msxt` |
+| OS only (for example `"linux"`) | `<package_name>-linux-universal.msxt` |
+| Architecture only | `<package_name>-universal-<arch>.msxt` |
+| OS and architecture (`"android/aarch64"`) | `<package_name>-android-aarch64.msxt` |
+
+## Detect the Host Platform at Runtime
+
+When a single `.wasm` module runs across desktop and Android, call the SDK's platform helper at runtime to pick OS-specific binary filenames (such as `.exe` on Windows or 16 KB-aligned binaries on Android):
+
+<Tabs syncKey="lang">
+  <TabItem label="Rust">
+    ```rust title="src/lib.rs"
+    use moosync_edk::{MoosyncResult, api::get_platform};
+
+    pub fn select_helper_binary() -> MoosyncResult<&'static str> {
+        // Read host OS ("linux", "windows", "macos", "android") and arch ("x86_64", "aarch64")
+        let platform = get_platform()?;
+        match (platform.os.as_str(), platform.arch.as_str()) {
+            ("windows", _) => Ok("{DATA_DIR}/bin/helper.exe"),
+            ("android", "aarch64") => Ok("{DATA_DIR}/bin/helper_android_arm64"),
+            _ => Ok("{DATA_DIR}/bin/helper"),
+        }
+    }
+    ```
+  </TabItem>
+
+  <TabItem label="Go">
+    ```go title="main.go"
+    import "github.com/Moosync/extensions-sdk/wasm-extension-go/pkg/api"
+
+    func selectHelperBinary() string {
+    	// Read host OS and CPU architecture from Extism plugin configuration
+    	platform := api.GetPlatform()
+    	if platform.OS == "windows" {
+    		return "{DATA_DIR}/bin/helper.exe"
+    	}
+    	if platform.OS == "android" && platform.Arch == "aarch64" {
+    		return "{DATA_DIR}/bin/helper_android_arm64"
+    	}
+    	return "{DATA_DIR}/bin/helper"
+    }
+    ```
+  </TabItem>
+
+  <TabItem label="Python">
+    ```python title="main.py"
+    from moosync_edk import get_platform
+
+    def select_helper_binary() -> str:
+        # Read host OS and CPU architecture from Extism plugin configuration
+        platform = get_platform()
+        if platform.os == "windows":
+            return "{DATA_DIR}/bin/helper.exe"
+        if platform.os == "android" and platform.arch == "aarch64":
+            return "{DATA_DIR}/bin/helper_android_arm64"
+        return "{DATA_DIR}/bin/helper"
+    ```
+  </TabItem>
+
+  <TabItem label="TypeScript">
+    ```ts title="src/index.ts"
+    import { getPlatform } from "wasm-extension-js";
+
+    export function selectHelperBinary(): string {
+      // Read host OS and architecture (also polyfilled on globalThis.process.platform / arch)
+      const { os, arch } = getPlatform();
+      if (os === "windows") {
+        return "{DATA_DIR}/bin/helper.exe";
+      }
+      if (os === "android" && arch === "aarch64") {
+        return "{DATA_DIR}/bin/helper_android_arm64";
+      }
+      return "{DATA_DIR}/bin/helper";
+    }
+    ```
+  </TabItem>
+</Tabs>

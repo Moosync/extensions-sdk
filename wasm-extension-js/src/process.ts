@@ -27,10 +27,13 @@ export class ChildProcess {
   private static handlers = new Map<bigint, ProcessHandlers>();
 
   constructor(
+    /** Host-assigned logical process handle ID. */
     readonly id: number,
+    /** Operating system process ID reported by the host. */
     readonly pid: number,
   ) {}
 
+  /** Dispatches an incoming host `ProcessEventRequest` to registered callbacks. */
   static async handleEvent(req: ProcessEventRequest): Promise<void> {
     const processId = req.processId;
     const entry = this.handlers.get(processId);

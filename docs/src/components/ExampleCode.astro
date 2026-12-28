@@ -1,0 +1,42 @@
+---
+import fs from "node:fs";
+import path from "node:path";
+import { Code } from "@astrojs/starlight/components";
+
+interface Props {
+  file: string;
+  lang: string;
+  anchor?: string;
+  title?: string;
+}
+
+const { file, lang, anchor, title } = Astro.props;
+const filePath = path.resolve(process.cwd(), "src/examples", file);
+
+if (!fs.existsSync(filePath)) {
+  throw new Error(`ExampleCode file not found: ${filePath}`);
+}
+
+const raw = fs.readFileSync(filePath, "utf-8");
+let lines = raw.split(/\r?\n/);
+
+if (anchor) {
+  const startMarker = `ANCHOR: ${anchor}`;
+  const endMarker = `ANCHOR_END: ${anchor}`;
+  const startIdx = lines.findIndex((line) => line.includes(startMarker));
+  const endIdx = lines.findIndex(
+    (line, idx) => idx > startIdx && line.includes(endMarker),
+  );
+  if (startIdx === -1 || endIdx === -1) {
+    throw new Error(`Anchor "${anchor}" not found in ${file}`);
+  }
+  lines = lines.slice(startIdx + 1, endIdx);
+}
+
+const cleaned = lines
+  .filter((line) => !line.includes("ANCHOR:") && !line.includes("ANCHOR_END:"))
+  .join("\n")
+  .replace(/^\n+|\n+$/g, "");
+---
+
+<Code code={cleaned} lang={lang} title={title} />

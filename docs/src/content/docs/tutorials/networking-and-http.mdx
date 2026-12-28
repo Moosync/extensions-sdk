@@ -1,0 +1,913 @@
+---
+title: Networking, WebSockets & Sockets
+description: Whitelist domains and socket paths, run HTTP requests, manage persistent WebSocket connections, and talk to local IPC sockets.
+---
+
+import { Tabs, TabItem } from "@astrojs/starlight/components";
+
+WebAssembly modules cannot open raw operating system TCP or TLS sockets on their own. Instead, Moosync mediates all outgoing HTTP and WebSocket traffic on the host after checking your extension's `allowed_hosts` permissions. This guide shows how to whitelist external domains, hook up familiar HTTP libraries such as `reqwest`, Go's `net/http`, Python's `urllib` / `requests`, and `fetch`, and execute single and concurrent batch HTTP calls with the SDK.
+
+## Declare Host Permissions (`allowed_hosts`)
+
+Before making any HTTP or WebSocket call, list every target hostname in your `BUILD` rule's `allowed_hosts` dictionary alongside a clear user-facing justification. Moosync blocks requests to any domain missing from `allowed_hosts`.
+
+```starlark title="my_extension/BUILD"
+load("@extensions_sdk//:defs.bzl", "rust_extension")
+
+rust_extension(
+    name = "my_extension",
+    srcs = ["src/lib.rs"],
+    package_name = "app.moosync.my_extension",
+    display_name = "My Extension",
+    version = "0.1.0",
+    # Whitelist exact domains or leading `*.` subdomain wildcards
+    allowed_hosts = {
+        "api.example.com": "Search catalog tracks and fetch user playlists",
+        "*.cdn.example.com": "Download high-resolution album artwork",
+    },
+)
+```
+
+## Use Standard and Ecosystem HTTP Libraries
+
+When integrating third-party API clients or OpenAPI-generated SDKs, you often want standard language HTTP libraries to route through Extism automatically instead of rewriting every call around the SDK helpers.
+
+<Tabs syncKey="lang">
+  <TabItem label="Rust (reqwest-extism)">
+    Standard `reqwest` expects native sockets or browser `web-sys` bindings, neither of which exist on `wasm32-wasip1`. Moosync maintains [`reqwest_extism`](https://github.com/Ovenoboyo/reqwest_extism), a drop-in fork of `reqwest` that routes requests through Extism's host HTTP runner while preserving `reqwest::Client`, JSON helpers, cookies, and compatibility with crates built on `reqwest` such as `reqwest-middleware`.
+
+    Add `reqwest` to your extension's `Cargo.toml` with `default-features = false` and patch `crates-io` to point at `reqwest_extism` (`branch = "master"` for `reqwest 0.13`, or `branch = "0.12.x"` if a dependency requires `reqwest 0.12`):
+
+    <Tabs>
+      <TabItem label="Cargo.toml">
+        ```toml
+        [package]
+        name = "my_extension"
+        version = "0.1.0"
+        edition = "2024"
+
+        [dependencies]
+        # Disable default native TLS features; enable json/cookies/query as needed
+        reqwest = { version = "0.13", default-features = false, features = ["json", "cookies"] }
+        serde = { version = "1.0", features = ["derive"] }
+        tokio = { version = "1", default-features = false, features = ["rt"] }
+
+        [patch.crates-io]
+        # Route reqwest through Extism on wasm32-wasip1 (use branch = "0.12.x" for reqwest 0.12)
+        reqwest = { git = "https://github.com/Ovenoboyo/reqwest_extism", branch = "master" }
+        ```
+      </TabItem>
+      <TabItem label="src/lib.rs">
+        ```rust
+        use reqwest::Client;
+        use serde::Deserialize;
+
+        #[derive(Deserialize)]
+        struct TrackDto {
+            id: String,
+            title: String,
+        }
+
+        // Drive async reqwest calls on a single-threaded Tokio current_thread runtime
+        pub fn fetch_tracks(token: &str) -> Result<Vec<TrackDto>, String> {
+            let runtime = tokio::runtime::Builder::new_current_thread()
+                .build()
+                .map_err(|err| err.to_string())?;
+
+            runtime.block_on(async {
+                let client = Client::new();
+                // Executes through Extism's host HTTP runner (domain must be in allowed_hosts)
+                client
+                    .get("https://api.example.com/v1/tracks")
+                    .bearer_auth(token)
+                    .send()
+                    .await
+                    .map_err(|err| err.to_string())?
+                    .json::<Vec<TrackDto>>()
+                    .await
+                    .map_err(|err| err.to_string())
+            })
+        }
+        ```
+      </TabItem>
+    </Tabs>
+  </TabItem>
+
+  <TabItem label="Go (net/http)">
+    Go's standard `net/http` client swaps transports through `http.DefaultTransport`. Call `api.EnableHttp()` once inside `entry()` to replace `http.DefaultTransport` with Extism's PDK HTTP transport. After that, `http.Get`, `http.Post`, `http.DefaultClient.Do`, and third-party Go SDKs that use `http.DefaultClient` work without modification:
+
+    ```go title="main.go"
+    package main
+
+    import (
+    	"io"
+    	"net/http"
+
+    	"github.com/Moosync/extensions-sdk/wasm-extension-go/pkg/api"
+    )
+
+    //go:wasmexport entry
+    func entry() {
+    	// Monkey-patch net/http.DefaultTransport to route through Extism's host HTTP runner
+    	api.EnableHttp()
+    	api.RegisterExtension(&SampleExtension{})
+    }
+
+    func fetchWithStdlib() (string, error) {
+    	// Standard net/http calls now execute through Moosync's host runner
+    	req, err := http.NewRequest(http.MethodGet, "https://api.example.com/v1/ping", nil)
+    	if err != nil {
+    		return "", err
+    	}
+    	req.Header.Set("Accept", "application/json")
+
+    	resp, err := http.DefaultClient.Do(req)
+    	if err != nil {
+    		return "", err
+    	}
+    	defer resp.Body.Close()
+
+    	body, err := io.ReadAll(resp.Body)
+    	return string(body), err
+    }
+
+    func main() {}
+    ```
+  </TabItem>
+
+  <TabItem label="Python (urllib & requests)">
+    Python's WASI runtime cannot open raw sockets, so calling `urllib.request.urlopen` or `requests.get` directly raises socket errors unless you install a custom handler or adapter that delegates to `moosync_edk.http_request`:
+
+    <Tabs>
+      <TabItem label="Patch urllib.request">
+        ```python
+        import io
+        import urllib.request
+        import urllib.response
+        from email.message import Message
+        from moosync_edk import http_request
+
+
+        class MoosyncUrllibHandler(urllib.request.BaseHandler):
+            # Intercept both http:// and https:// requests in urllib.request.urlopen
+            def http_open(self, req: urllib.request.Request):
+                return self._send(req)
+
+            def https_open(self, req: urllib.request.Request):
+                return self._send(req)
+
+            def _send(self, req: urllib.request.Request):
+                headers = dict(req.header_items())
+                resp = http_request(
+                    url=req.full_url,
+                    method=req.get_method(),
+                    headers=headers,
+                    body=req.data,
+                )
+                msg = Message()
+                for k, v in resp.headers.items():
+                    msg[k] = v
+                return urllib.response.addinfourl(
+                    io.BytesIO(resp.body), msg, req.full_url, resp.status_code
+                )
+
+
+        # Call once inside entry() so all urllib.request.urlopen() calls use Moosync's host runner
+        def enable_urllib_bridge():
+            urllib.request.install_opener(urllib.request.build_opener(MoosyncUrllibHandler()))
+        ```
+      </TabItem>
+      <TabItem label="Patch requests.Session">
+        ```python
+        import io
+        import requests
+        from requests.adapters import BaseAdapter
+        from moosync_edk import http_request
+
+
+        class MoosyncRequestsAdapter(BaseAdapter):
+            # Forward requests.Session calls through moosync_edk.http_request
+            def send(self, request, stream=False, timeout=None, verify=True, cert=None, proxies=None):
+                timeout_ms = int(timeout * 1000) if isinstance(timeout, (int, float)) else None
+                host_resp = http_request(
+                    url=request.url,
+                    method=request.method or "GET",
+                    headers=dict(request.headers),
+                    body=request.body,
+                    timeout_ms=timeout_ms,
+                )
+                response = requests.Response()
+                response.status_code = host_resp.status_code
+                response.reason = host_resp.status_text
+                response.headers.update(host_resp.headers)
+                response.raw = io.BytesIO(host_resp.body)
+                response.url = request.url
+                response.request = request
+                return response
+
+            def close(self):
+                pass
+
+
+        def create_patched_session() -> requests.Session:
+            session = requests.Session()
+            adapter = MoosyncRequestsAdapter()
+            # Mount on both schemes so third-party libraries sharing this Session route through Moosync
+            session.mount("https://", adapter)
+            session.mount("http://", adapter)
+            return session
+        ```
+      </TabItem>
+    </Tabs>
+  </TabItem>
+
+  <TabItem label="TypeScript (globalThis.fetch)">
+    `wasm-extension-js` automatically monkey-patches `globalThis.fetch` along with `Request`, `Response`, `Headers`, and `AbortController` as soon as your module loads. Any npm library that calls the standard Web `fetch` API works out of the box without extra configuration:
+
+    ```ts title="src/index.ts"
+    import { getApi, handle_extension_command } from "wasm-extension-js";
+
+    export { handle_extension_command };
+
+    export async function fetchArtistProfile(artistId: string) {
+      // globalThis.fetch is already patched by wasm-extension-js to use Moosync's host runner
+      const response = await fetch(`https://api.example.com/v1/artists/${artistId}`, {
+        headers: { Accept: "application/json" },
+      });
+
+      if (!response.ok) {
+        throw new Error(`Artist lookup failed with status ${response.status}`);
+      }
+      return await response.json();
+    }
+
+    export function entry(): number {
+      const api = getApi();
+      return 0;
+    }
+    ```
+  </TabItem>
+</Tabs>
+
+## Make Single and Parallel Batch Requests
+
+Every language SDK includes built-in helpers for single HTTP requests and parallel batch requests. Prefer batch requests (`batch_get` / `batch_request` / `BatchHttpGet` / `http_batch_get` / `batchFetch`) whenever you need to fetch multiple endpoints at once: because WASM runs single-threaded, sequential calls wait one by one, whereas a batch call runs concurrently on the host in a single round-trip.
+
+<Tabs syncKey="lang">
+  <TabItem label="Rust">
+    ```rust title="src/lib.rs"
+    use moosync_edk::api::MoosyncResult;
+    use moosync_edk::http::{self, HttpRequest};
+    use moosync_edk::info;
+
+    pub fn fetch_catalog(query: &str) -> MoosyncResult<()> {
+        // Single GET request (host must be listed in allowed_hosts)
+        let url = format!("https://api.example.com/v1/search?q={query}&type=track");
+        let resp = http::get(&url, None)?;
+        if resp.is_success() {
+            info!("Search response: {}", resp.text().unwrap_or_default());
+        }
+
+        // Custom POST request with headers, JSON body, and timeout
+        let post_req = HttpRequest::post("https://api.example.com/v1/playlists")
+            .header("Authorization", "Bearer token123")
+            .body(br#"{"name":"My Playlist"}"#.to_vec())
+            .timeout_ms(5000);
+        let post_resp = http::request(&post_req)?;
+        info!("Create playlist status: {}", post_resp.status_code);
+
+        // Parallel batch GET executed concurrently on the host
+        let track_urls = [
+            "https://api.example.com/v1/tracks/1",
+            "https://api.example.com/v1/tracks/2",
+        ];
+        for r in http::batch_get(&track_urls, None)? {
+            info!("Track status: {}", r.status_code);
+        }
+        Ok(())
+    }
+    ```
+  </TabItem>
+  <TabItem label="Go">
+    ```go title="main.go"
+    package main
+
+    import "github.com/Moosync/extensions-sdk/wasm-extension-go/pkg/api"
+
+    func fetchCatalog(query string) error {
+    	// Single GET request (host must be listed in allowed_hosts)
+    	url := "https://api.example.com/v1/search?q=" + query + "&type=track"
+    	resp, err := api.HttpGet(url, nil)
+    	if err != nil {
+    		return err
+    	}
+    	if resp.OK() {
+    		api.LogInfo("Search response: %s", resp.Text())
+    	}
+
+    	// Custom POST request with headers, JSON body, and timeout
+    	postResp, err := api.DoHttpRequest(api.HttpRequest{
+    		URL:       "https://api.example.com/v1/playlists",
+    		Method:    "POST",
+    		Headers:   map[string]string{"Authorization": "Bearer token123"},
+    		Body:      []byte(`{"name":"My Playlist"}`),
+    		TimeoutMs: 5000,
+    	})
+    	if err != nil {
+    		return err
+    	}
+    	api.LogInfo("Create playlist status: %d", postResp.StatusCode)
+
+    	// Parallel batch GET executed concurrently on the host
+    	trackURLs := []string{
+    		"https://api.example.com/v1/tracks/1",
+    		"https://api.example.com/v1/tracks/2",
+    	}
+    	resps, errs := api.BatchHttpGet(trackURLs, nil)
+    	if len(errs) > 0 {
+    		return errs[0]
+    	}
+    	for _, r := range resps {
+    		api.LogInfo("Track status: %d", r.StatusCode)
+    	}
+    	return nil
+    }
+    ```
+  </TabItem>
+  <TabItem label="Python">
+    ```python title="main.py"
+    from moosync_edk import http_batch_get, http_get, http_request
+
+
+    def fetch_catalog(query: str) -> None:
+        # Single GET request (host must be listed in allowed_hosts)
+        url = f"https://api.example.com/v1/search?q={query}&type=track"
+        resp = http_get(url)
+        if resp.ok:
+            print(f"Search response: {resp.text}")
+
+        # Custom POST request with headers, JSON body, and timeout
+        post_resp = http_request(
+            url="https://api.example.com/v1/playlists",
+            method="POST",
+            headers={"Authorization": "Bearer token123"},
+            body='{"name": "My Playlist"}',
+            timeout_ms=5000,
+        )
+        print(f"Create playlist status: {post_resp.status_code}")
+
+        # Parallel batch GET executed concurrently on the host
+        track_urls = [
+            "https://api.example.com/v1/tracks/1",
+            "https://api.example.com/v1/tracks/2",
+        ]
+        for r in http_batch_get(track_urls):
+            print(f"Track status: {r.status_code}")
+    ```
+  </TabItem>
+  <TabItem label="TypeScript">
+    ```ts title="src/index.ts"
+    import { getApi } from "wasm-extension-js";
+
+    export async function fetchCatalog(query: string): Promise<void> {
+      const api = getApi();
+
+      // Single GET request (host must be listed in allowed_hosts)
+      const url = `https://api.example.com/v1/search?q=${encodeURIComponent(query)}&type=track`;
+      const resp = await api.fetch(url);
+      if (resp.ok) {
+        console.log("Search response:", await resp.text());
+      }
+
+      // Custom POST request with headers and JSON body
+      const postResp = await api.fetch("https://api.example.com/v1/playlists", {
+        method: "POST",
+        headers: { Authorization: "Bearer token123" },
+        body: JSON.stringify({ name: "My Playlist" }),
+      });
+      console.log("Create playlist status:", postResp.status);
+
+      // Parallel batch GET executed concurrently on the host
+      const responses = await api.batchFetch([
+        "https://api.example.com/v1/tracks/1",
+        "https://api.example.com/v1/tracks/2",
+      ]);
+      for (const r of responses) {
+        console.log("Track status:", r.status);
+      }
+    }
+    ```
+  </TabItem>
+</Tabs>
+
+:::note
+Host HTTP errors indicate a blocked domain or a network transport failure (such as DNS or TLS errors). HTTP `4xx` and `5xx` responses still return a normal response object, so always check `resp.is_success()` / `resp.OK()` / `resp.ok` or the numeric status code.
+:::
+
+## Connect to WebSockets
+
+Use the SDK's `WebSocketClient` when your extension needs a persistent, two-way stream, such as listening for playback events from a remote gateway or connecting to a local helper daemon on `ws://127.0.0.1:<port>`. Because WebSocket traffic flows through the host, you must whitelist the target hostname in `allowed_hosts`. The SDK automatically routes incoming host `ws_event` frames to the `on_message` and `on_close` callbacks you register on each client handle.
+
+<Tabs syncKey="lang">
+  <TabItem label="Rust">
+    <Tabs>
+      <TabItem label="BUILD">
+        ```starlark
+        load("@extensions_sdk//:defs.bzl", "rust_extension")
+
+        rust_extension(
+            name = "ws_example",
+            srcs = ["src/lib.rs"],
+            package_name = "app.moosync.ws_example",
+            display_name = "WebSocket Example",
+            version = "0.1.0",
+            # Whitelist the WebSocket host (use "127.0.0.1" for a local helper daemon)
+            allowed_hosts = {
+                "gateway.example.com": "Receive live playback updates over WebSocket",
+            },
+        )
+        ```
+      </TabItem>
+      <TabItem label="src/lib.rs">
+        ```rust
+        use std::sync::{LazyLock, Mutex};
+        use moosync_edk::api::MoosyncResult;
+        use moosync_edk::info;
+        use moosync_edk::websocket::{WebSocketClient, WebSocketMessage, WsCloseEvent};
+
+        // Keep the active WebSocket handle alive across callbacks
+        static ACTIVE_WS: LazyLock<Mutex<Option<WebSocketClient>>> =
+            LazyLock::new(|| Mutex::new(None));
+
+        pub fn connect_gateway() -> MoosyncResult<()> {
+            let client = WebSocketClient::connect("wss://gateway.example.com/ws")?;
+            let conn_id = client.connection_id;
+
+            // Handle incoming UTF-8 text and raw binary frames from the host
+            client.on_message(move |msg| {
+                let is_current = ACTIVE_WS
+                    .lock()
+                    .unwrap()
+                    .as_ref()
+                    .is_some_and(|active| active.connection_id == conn_id);
+                if !is_current {
+                    return;
+                }
+
+                match msg {
+                    WebSocketMessage::Text(text) => info!("WS text frame: {text}"),
+                    WebSocketMessage::Binary(bytes) => info!("WS binary bytes: {}", bytes.len()),
+                }
+            });
+
+            // Clean up state when the remote peer or host closes the socket
+            client.on_close(move |event: WsCloseEvent| {
+                let mut guard = ACTIVE_WS.lock().unwrap();
+                if guard.as_ref().is_some_and(|active| active.connection_id == conn_id) {
+                    *guard = None;
+                }
+                info!("WS closed: code={:?} reason={:?} error={:?}", event.code, event.reason, event.error);
+            });
+
+            // Send initial text and binary frames once handlers are attached
+            client.send_text(r#"{"op":"subscribe","channel":"events"}"#)?;
+            client.send_binary(&[0x01, 0x02, 0x03])?;
+
+            *ACTIVE_WS.lock().unwrap() = Some(client);
+            Ok(())
+        }
+
+        pub fn disconnect_gateway() -> MoosyncResult<()> {
+            if let Some(client) = ACTIVE_WS.lock().unwrap().take() {
+                // Close with RFC 6455 code 1000 (normal closure) and remove callbacks
+                client.close(Some(1000), Some("normal shutdown".to_string()))?;
+            }
+            Ok(())
+        }
+        ```
+      </TabItem>
+    </Tabs>
+  </TabItem>
+
+  <TabItem label="Go">
+    <Tabs>
+      <TabItem label="BUILD">
+        ```starlark
+        load("@extensions_sdk//:defs.bzl", "go_extension")
+
+        go_extension(
+            name = "ws_example",
+            srcs = ["main.go"],
+            package_name = "app.moosync.ws_example",
+            display_name = "WebSocket Example",
+            version = "0.1.0",
+            # Whitelist the WebSocket host (use "127.0.0.1" for a local helper daemon)
+            allowed_hosts = {
+                "gateway.example.com": "Receive live playback updates over WebSocket",
+            },
+        )
+        ```
+      </TabItem>
+      <TabItem label="main.go">
+        ```go
+        package main
+
+        import (
+        	"sync"
+
+        	"github.com/Moosync/extensions-sdk/wasm-extension-go/pkg/api"
+        )
+
+        var (
+        	wsMu     sync.Mutex
+        	activeWs *api.WebSocketClient
+        )
+
+        func connectGateway() error {
+        	client, err := api.ConnectWebSocket("wss://gateway.example.com/ws")
+        	if err != nil {
+        		return err
+        	}
+        	connID := client.ConnectionID
+
+        	// Register callbacks before sending messages so replies are not missed
+        	client.OnMessage(func(msg api.WebSocketMessage) {
+        		wsMu.Lock()
+        		isCurrent := activeWs != nil && activeWs.ConnectionID == connID
+        		wsMu.Unlock()
+        		if !isCurrent {
+        			return
+        		}
+
+        		if msg.IsBinary {
+        			api.LogInfo("WS binary bytes: %d", len(msg.Binary))
+        			return
+        		}
+        		api.LogInfo("WS text frame: %s", msg.Text)
+        	})
+
+        	client.OnClose(func(ev api.WsCloseEvent) {
+        		wsMu.Lock()
+        		if activeWs != nil && activeWs.ConnectionID == connID {
+        			activeWs = nil
+        		}
+        		wsMu.Unlock()
+        		api.LogInfo("WS closed: code=%v reason=%v error=%v", ev.Code, ev.Reason, ev.Error)
+        	})
+
+        	// Send UTF-8 text and raw binary frames over the open connection
+        	if err := client.SendText(`{"op":"subscribe","channel":"events"}`); err != nil {
+        		return err
+        	}
+        	if err := client.SendBinary([]byte{0x01, 0x02, 0x03}); err != nil {
+        		return err
+        	}
+
+        	wsMu.Lock()
+        	activeWs = client
+        	wsMu.Unlock()
+        	return nil
+        }
+
+        func disconnectGateway() error {
+        	wsMu.Lock()
+        	client := activeWs
+        	activeWs = nil
+        	wsMu.Unlock()
+        	if client == nil {
+        		return nil
+        	}
+
+        	code := uint32(1000)
+        	reason := "normal shutdown"
+        	return client.Close(&code, &reason)
+        }
+        ```
+      </TabItem>
+    </Tabs>
+  </TabItem>
+
+  <TabItem label="Python">
+    <Tabs>
+      <TabItem label="BUILD">
+        ```starlark
+        load("@extensions_sdk//:defs.bzl", "py_extension")
+
+        py_extension(
+            name = "ws_example",
+            srcs = ["main.py"],
+            main = "main.py",
+            package_name = "app.moosync.ws_example",
+            display_name = "WebSocket Example",
+            version = "0.1.0",
+            # Whitelist the WebSocket host (use "127.0.0.1" for a local helper daemon)
+            allowed_hosts = {
+                "gateway.example.com": "Receive live playback updates over WebSocket",
+            },
+        )
+        ```
+      </TabItem>
+      <TabItem label="main.py">
+        ```python
+        from moosync_edk import WebSocketClient, WebSocketMessage, WsCloseEvent
+
+        active_ws: WebSocketClient | None = None
+
+
+        def connect_gateway() -> WebSocketClient:
+            global active_ws
+            client = WebSocketClient.connect("wss://gateway.example.com/ws")
+            conn_id = client.connection_id
+
+            # Inspect is_binary to differentiate text and binary payloads
+            def on_message(msg: WebSocketMessage) -> None:
+                if active_ws is None or active_ws.connection_id != conn_id:
+                    return
+                if msg.is_binary:
+                    print(f"WS binary bytes: {len(msg.binary or b'')}")
+                else:
+                    print(f"WS text frame: {msg.text}")
+
+            def on_close(ev: WsCloseEvent) -> None:
+                global active_ws
+                if active_ws is not None and active_ws.connection_id == conn_id:
+                    active_ws = None
+                print(f"WS closed: code={ev.code} reason={ev.reason} error={ev.error}")
+
+            client.on_message(on_message)
+            client.on_close(on_close)
+
+            # Send text and binary frames once handlers are registered
+            client.send_text('{"op":"subscribe","channel":"events"}')
+            client.send_binary(b"\x01\x02\x03")
+
+            active_ws = client
+            return client
+
+
+        def disconnect_gateway() -> None:
+            global active_ws
+            if active_ws is not None:
+                client = active_ws
+                active_ws = None
+                client.close(code=1000, reason="normal shutdown")
+        ```
+      </TabItem>
+    </Tabs>
+  </TabItem>
+
+  <TabItem label="TypeScript">
+    <Tabs>
+      <TabItem label="BUILD">
+        ```starlark
+        load("@extensions_sdk//:defs.bzl", "js_extension")
+
+        js_extension(
+            name = "ws_example",
+            srcs = ["src/index.ts"],
+            package_name = "app.moosync.ws_example",
+            display_name = "WebSocket Example",
+            version = "0.1.0",
+            # Whitelist the WebSocket host (use "127.0.0.1" for a local helper daemon)
+            allowed_hosts = {
+                "gateway.example.com": "Receive live playback updates over WebSocket",
+            },
+        )
+        ```
+      </TabItem>
+      <TabItem label="src/index.ts">
+        ```ts
+        import {
+          WebSocketClient,
+          type WebSocketMessage,
+          type WsCloseEvent,
+          handle_extension_command,
+        } from "wasm-extension-js";
+
+        export { handle_extension_command };
+
+        let activeWs: WebSocketClient | undefined;
+
+        export async function connectGateway(): Promise<WebSocketClient> {
+          const client = await WebSocketClient.connect("wss://gateway.example.com/ws");
+          const connId = client.connectionId;
+
+          // Register message and close handlers before sending frames
+          client.onMessage((msg: WebSocketMessage) => {
+            if (activeWs?.connectionId !== connId) return;
+            if (msg.isBinary) {
+              console.log(`WS binary bytes: ${msg.binary?.length ?? 0}`);
+              return;
+            }
+            console.log(`WS text frame: ${msg.text}`);
+          });
+
+          client.onClose((ev: WsCloseEvent) => {
+            if (activeWs?.connectionId === connId) {
+              activeWs = undefined;
+            }
+            console.log(`WS closed: code=${ev.code} reason=${ev.reason} error=${ev.error}`);
+          });
+
+          await client.sendText(JSON.stringify({ op: "subscribe", channel: "events" }));
+          await client.sendBinary(new Uint8Array([0x01, 0x02, 0x03]));
+
+          activeWs = client;
+          return client;
+        }
+
+        export async function disconnectGateway(): Promise<void> {
+          if (!activeWs) return;
+          const client = activeWs;
+          activeWs = undefined;
+          await client.close(1000, "normal shutdown");
+        }
+        ```
+      </TabItem>
+    </Tabs>
+  </TabItem>
+</Tabs>
+
+:::tip[Store Handles and Guard Against Stale Connections]
+Keep long-lived `WebSocketClient` handles in module state (such as a `Mutex<Option<WebSocketClient>>` in Rust or a module variable in Python and TypeScript). When reconnecting, capture `connection_id` / `ConnectionID` / `connectionId` inside your `on_message` and `on_close` callbacks so late events from an older socket cannot overwrite state owned by the new connection.
+:::
+
+## Communicate Over Local IPC Sockets
+
+Use `SocketClient` (`SocketClient::connect` / `api.ConnectSocket` / `SocketClient.connect`) when your extension needs to talk to a local daemon or helper binary over a Unix domain socket on Linux and macOS or a named pipe on Windows (for example, a local desktop status daemon or a sidecar audio process). Always pass the **virtual path** mapped by `allowed_paths`, not the raw OS path. Mapping multiple OS directories such as `"{XDG_RUNTIME_DIR}"`, `"/tmp"`, and `"\\\\.\\pipe\\"` onto the same virtual target lets one virtual path work across platforms. If your extension launches that helper itself, see [Spawn and Control Child Processes](../../how-to/binaries-and-hashes/#spawn-and-control-child-processes).
+
+<Tabs syncKey="lang">
+  <TabItem label="Rust">
+    <Tabs>
+      <TabItem label="BUILD">
+        ```starlark
+        load("@extensions_sdk//:defs.bzl", "rust_extension")
+
+        rust_extension(
+            name = "socket_example",
+            srcs = ["src/lib.rs"],
+            package_name = "app.moosync.socket_example",
+            display_name = "Socket Example",
+            version = "0.1.0",
+            # Map host socket directories to virtual paths exposed inside the sandbox
+            allowed_paths = {
+                "{XDG_RUNTIME_DIR}": "/run",
+                "/tmp": "/run",
+                "\\\\.\\pipe\\": "/run",
+            },
+        )
+        ```
+      </TabItem>
+      <TabItem label="src/lib.rs">
+        ```rust
+        use moosync_edk::api::MoosyncResult;
+        use moosync_edk::socket::SocketClient;
+
+        pub fn ping_helper_daemon() -> MoosyncResult<String> {
+            // Connect using the virtual path defined in allowed_paths
+            let sock = SocketClient::connect("/run/helper.sock")?;
+
+            // Send a raw byte payload and read up to 1024 bytes back
+            sock.write(b"PING\n")?;
+            let reply = sock.read(1024)?;
+
+            String::from_utf8(reply).map_err(|err| err.to_string().into())
+        }
+        ```
+      </TabItem>
+    </Tabs>
+  </TabItem>
+
+  <TabItem label="Go">
+    <Tabs>
+      <TabItem label="BUILD">
+        ```starlark
+        load("@extensions_sdk//:defs.bzl", "go_extension")
+
+        go_extension(
+            name = "socket_example",
+            srcs = ["main.go"],
+            package_name = "app.moosync.socket_example",
+            display_name = "Socket Example",
+            version = "0.1.0",
+            # Map host socket directories to virtual paths exposed inside the sandbox
+            allowed_paths = {
+                "{XDG_RUNTIME_DIR}": "/run",
+                "/tmp": "/run",
+                "\\\\.\\pipe\\": "/run",
+            },
+        )
+        ```
+      </TabItem>
+      <TabItem label="main.go">
+        ```go
+        package main
+
+        import "github.com/Moosync/extensions-sdk/wasm-extension-go/pkg/api"
+
+        func pingHelperDaemon() (string, error) {
+        	// Connect using the virtual path defined in allowed_paths
+        	sock, err := api.ConnectSocket("/run/helper.sock")
+        	if err != nil {
+        		return "", err
+        	}
+
+        	// Write a command and read up to 1024 bytes of the response
+        	if _, err := sock.Write([]byte("PING\n")); err != nil {
+        		return "", err
+        	}
+        	reply, err := sock.Read(1024)
+        	if err != nil {
+        		return "", err
+        	}
+
+        	return string(reply), nil
+        }
+        ```
+      </TabItem>
+    </Tabs>
+  </TabItem>
+
+  <TabItem label="Python">
+    <Tabs>
+      <TabItem label="BUILD">
+        ```starlark
+        load("@extensions_sdk//:defs.bzl", "py_extension")
+
+        py_extension(
+            name = "socket_example",
+            srcs = ["main.py"],
+            main = "main.py",
+            package_name = "app.moosync.socket_example",
+            display_name = "Socket Example",
+            version = "0.1.0",
+            # Map host socket directories to virtual paths exposed inside the sandbox
+            allowed_paths = {
+                "{XDG_RUNTIME_DIR}": "/run",
+                "/tmp": "/run",
+                "\\\\.\\pipe\\": "/run",
+            },
+        )
+        ```
+      </TabItem>
+      <TabItem label="main.py">
+        ```python
+        from moosync_edk import SocketClient
+
+
+        def ping_helper_daemon() -> str:
+            # Connect using the virtual path defined in allowed_paths
+            sock = SocketClient.connect("/run/helper.sock")
+
+            # write() accepts either bytes or UTF-8 str; read() returns raw bytes
+            sock.write("PING\n")
+            reply = sock.read(1024)
+
+            return reply.decode("utf-8", errors="replace")
+        ```
+      </TabItem>
+    </Tabs>
+  </TabItem>
+
+  <TabItem label="TypeScript">
+    <Tabs>
+      <TabItem label="BUILD">
+        ```starlark
+        load("@extensions_sdk//:defs.bzl", "js_extension")
+
+        js_extension(
+            name = "socket_example",
+            srcs = ["src/index.ts"],
+            package_name = "app.moosync.socket_example",
+            display_name = "Socket Example",
+            version = "0.1.0",
+            # Map host socket directories to virtual paths exposed inside the sandbox
+            allowed_paths = {
+                "{XDG_RUNTIME_DIR}": "/run",
+                "/tmp": "/run",
+                "\\\\.\\pipe\\": "/run",
+            },
+        )
+        ```
+      </TabItem>
+      <TabItem label="src/index.ts">
+        ```ts
+        import { SocketClient, handle_extension_command } from "wasm-extension-js";
+
+        export { handle_extension_command };
+
+        export async function pingHelperDaemon(): Promise<string> {
+          // Connect using the virtual path defined in allowed_paths
+          const sock = await SocketClient.connect("/run/helper.sock");
+
+          // write() accepts either Uint8Array or UTF-8 string; read() returns Uint8Array
+          await sock.write("PING\n");
+          const reply = await sock.read(1024);
+
+          return new TextDecoder().decode(reply);
+        }
+        ```
+      </TabItem>
+    </Tabs>
+  </TabItem>
+</Tabs>

@@ -1,3 +1,5 @@
+"""LRC lyric text parser returning protobuf `Lyrics` messages."""
+
 import re
 from core.types.protos import songs_pb2
 

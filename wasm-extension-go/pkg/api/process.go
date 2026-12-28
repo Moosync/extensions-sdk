@@ -49,24 +49,28 @@ func updateProcessHandler(id uint64, fn func(*processHandlers)) {
 	fn(entry)
 }
 
+// OnStdout registers a callback for debounced stdout chunks from the host.
 func (p *ChildProcess) OnStdout(cb func([]byte)) {
 	updateProcessHandler(p.ID, func(entry *processHandlers) {
 		entry.onStdout = cb
 	})
 }
 
+// OnStderr registers a callback for debounced stderr chunks from the host.
 func (p *ChildProcess) OnStderr(cb func([]byte)) {
 	updateProcessHandler(p.ID, func(entry *processHandlers) {
 		entry.onStderr = cb
 	})
 }
 
+// OnExit registers a callback invoked with the exit code when the process terminates.
 func (p *ChildProcess) OnExit(cb func(int32)) {
 	updateProcessHandler(p.ID, func(entry *processHandlers) {
 		entry.onExit = cb
 	})
 }
 
+// Remove unregisters all callbacks associated with this child process.
 func (p *ChildProcess) Remove() {
 	processHandlersMu.Lock()
 	defer processHandlersMu.Unlock()

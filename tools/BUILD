@@ -78,15 +78,3 @@ py_binary(
     main = "serve.py",
     visibility = ["//docs:__pkg__"],
 )
-
-alias(
-    name = "mdbook_admonish",
-    actual = "@mdbook_admonish_tool//:mdbook-admonish",
-    visibility = ["//docs:__pkg__"],
-)
-
-alias(
-    name = "mdbook_tabs",
-    actual = "@host_crates//:mdbook-tabs__mdbook-tabs",
-    visibility = ["//docs:__pkg__"],
-)

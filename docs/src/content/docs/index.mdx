@@ -1,0 +1,34 @@
+---
+title: Moosync Extensions SDK
+description: Build sandboxed WebAssembly extensions for Moosync in Rust, Go, Python, or TypeScript.
+template: splash
+hero:
+  tagline: Build, test, sign, and publish sandboxed WebAssembly extensions for Moosync in Rust, Go, Python, or TypeScript.
+  actions:
+    - text: Get Started
+      link: get-started/prerequisites/
+      icon: right-arrow
+    - text: API Reference
+      link: reference/api-docs/
+      icon: open-book
+      variant: minimal
+---
+
+import { Card, CardGrid } from "@astrojs/starlight/components";
+
+Moosync extensions run inside an Extism WebAssembly sandbox on desktop and Android. Every network host, filesystem path, helper binary, provider scope, and WebView key is declared in your Bazel build rule and enforced by Moosync at runtime.
+
+<CardGrid>
+  <Card title="Get Started" icon="laptop">
+    Install Bazelisk, set up full IDE autocompletion in one command, scaffold an extension in `moosync-exts`, and learn how manifests and permissions work.
+  </Card>
+  <Card title="Tutorials" icon="rocket">
+    Build your first `.msxt` package, handle extension events, configure OAuth and WebView logins, work with HTTP, WebSockets, and sockets, and record tests with Moounit.
+  </Card>
+  <Card title="How-To Guides" icon="setting">
+    Deploy and sign your own extension repository with GitHub Actions, bundle binaries and spawn child processes, and cross-compile multi-platform packages.
+  </Card>
+  <Card title="Reference & Runtime" icon="open-book">
+    Look up provider scopes, per-language extension events, SDK helpers with direct API links, runtime quirks, and authoring rules.
+  </Card>
+</CardGrid>
