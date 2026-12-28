@@ -5,7 +5,7 @@ use extism_pdk::{host_fn, Prost};
 use crate::handler::MoosyncError;
 use crate::types::*;
 
-pub use crate::cache::{get_cache, set_cache, set_cache_with_ttl, INFINITE_CACHE_TTL};
+pub use crate::cache::{get_cache, set_cache, set_cache_with_ttl};
 pub use crate::handler::register_extension;
 pub use crate::platform::get_platform;
 pub use crate::preferences::{

@@ -31,7 +31,7 @@ export { getPlatform } from "./platform";
 export type { PlatformInfo } from "./platform";
 export * from "./lrc";
 export * from "./http";
-export { getCache, setCache, INFINITE_CACHE_TTL } from "./cache";
+export { getCache, setCache } from "./cache";
 export {
   protoValueToJs,
   protoStructToJs,

@@ -59,7 +59,7 @@ def get_extension():
 from .generated_api import *
 from .generated_dispatcher import *
 from .platform import PlatformInfo, get_platform
-from .cache import INFINITE_CACHE_TTL, get_cache, set_cache
+from .cache import get_cache, set_cache
 from .preferences import (
     delete_preference,
     delete_secure,

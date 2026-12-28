@@ -5,8 +5,6 @@ from moosync_edk.generated_api import get_cache as host_get_cache, set_cache as 
 
 T = TypeVar("T", bound=Message)
 
-INFINITE_CACHE_TTL = (1 << 64) - 1
-
 def get_cache(key: str, message_type: Type[T]) -> Optional[T]:
     """Retrieves and deserializes a protobuf message from the host cache by key."""
     req = extensions_pb2.GetCacheRequest(key=key)
@@ -18,7 +16,7 @@ def get_cache(key: str, message_type: Type[T]) -> Optional[T]:
     return msg
 
 def set_cache(key: str, data: T, ttl_seconds: Optional[int] = None) -> bool:
-    """Serializes and stores a protobuf message in the host cache by key with an optional TTL in seconds."""
+    """Serializes and stores a protobuf message in the host cache by key with an optional TTL in seconds (None means no expiry)."""
     req = extensions_pb2.SetCacheRequest(
         key=key,
         data=data.SerializeToString(),

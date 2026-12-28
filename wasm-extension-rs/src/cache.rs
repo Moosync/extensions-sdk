@@ -4,7 +4,7 @@ use extensions_proto::moosync::types::{GetCacheRequest, SetCacheRequest};
 use serde::de::DeserializeOwned;
 use serde::Serialize;
 
-pub const INFINITE_CACHE_TTL: u64 = u64::MAX;
+const DEFAULT_CACHE_TTL_SECS: u64 = 7 * 24 * 3600;
 
 pub fn get_cache<T: DeserializeOwned>(key: &str) -> MoosyncResult<Option<T>> {
     let req = GetCacheRequest {
@@ -22,7 +22,7 @@ pub fn get_cache<T: DeserializeOwned>(key: &str) -> MoosyncResult<Option<T>> {
 }
 
 pub fn set_cache<T: Serialize>(key: &str, data: &T) -> MoosyncResult<()> {
-    set_cache_with_ttl(key, data, None)
+    set_cache_with_ttl(key, data, Some(DEFAULT_CACHE_TTL_SECS))
 }
 
 pub fn set_cache_with_ttl<T: Serialize>(

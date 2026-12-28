@@ -2,14 +2,10 @@ package api
 
 import (
 	"errors"
-	"math"
 
 	extensions "github.com/moosync/moosync/types/extensions"
 	"google.golang.org/protobuf/proto"
 )
-
-// InfiniteCacheTTL represents a cache entry that does not expire.
-const InfiniteCacheTTL uint64 = math.MaxUint64
 
 // GetCache retrieves and unmarshals a protobuf message from the host cache by key.
 func GetCache[T proto.Message](key string) (T, error) {
@@ -28,7 +24,7 @@ func GetCache[T proto.Message](key string) (T, error) {
 	return msg, nil
 }
 
-// SetCache marshals and stores a protobuf message in the host cache by key with an optional TTL in seconds.
+// SetCache marshals and stores a protobuf message in the host cache by key with an optional TTL in seconds (nil means no expiry).
 func SetCache[T proto.Message](key string, data T, ttlSeconds *uint64) error {
 	bytes, err := proto.Marshal(data)
 	if err != nil {
