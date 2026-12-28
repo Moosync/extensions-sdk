@@ -728,6 +728,19 @@ def get_listening_history(req: extensions_pb2.GetListeningHistoryRequest | None 
     if which == "get_listening_history":
         return getattr(res, "get_listening_history")
     raise RuntimeError(f"Unexpected response variant: {which}")
+def get_network_status(req: extensions_pb2.GetNetworkStatusRequest | None = None) -> extensions_pb2.GetNetworkStatusResponse:
+    """Reports whether the host device currently has network connectivity."""
+    if req is None:
+        req = extensions_pb2.GetNetworkStatusRequest()
+    cmd = extensions_pb2.MainCommand()
+    getattr(cmd, "get_network_status").CopyFrom(req)
+    res = send_main_command(cmd)
+    which = res.WhichOneof("response")
+    if which == "error":
+        raise RuntimeError(f"Host error: {res.error.message}")
+    if which == "get_network_status":
+        return getattr(res, "get_network_status")
+    raise RuntimeError(f"Unexpected response variant: {which}")
 
 
 class ExtensionApi:
@@ -870,6 +883,9 @@ class ExtensionApi:
     def get_listening_history(self, req: extensions_pb2.GetListeningHistoryRequest | None = None) -> extensions_pb2.GetListeningHistoryResponse:
         """Retrieves paginated listening history entries (requires Analytics scope)."""
         return get_listening_history(req)
+    def get_network_status(self, req: extensions_pb2.GetNetworkStatusRequest | None = None) -> extensions_pb2.GetNetworkStatusResponse:
+        """Reports whether the host device currently has network connectivity."""
+        return get_network_status(req)
 
 
 class Extension(Provider, Accounts, ContextMenu, PlayerEvents, DatabaseEvents, PreferenceEvents, PlayerProvider, ABC):

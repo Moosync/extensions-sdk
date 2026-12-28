@@ -194,6 +194,9 @@ service ExtensionHostService {
 
   // Retrieves paginated listening history entries (requires Analytics scope).
   rpc GetListeningHistory(GetListeningHistoryRequest) returns (GetListeningHistoryResponse);
+
+  // Reports whether the host device currently has network connectivity.
+  rpc GetNetworkStatus(GetNetworkStatusRequest) returns (GetNetworkStatusResponse);
 }
 
 service ProviderService {

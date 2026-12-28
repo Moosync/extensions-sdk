@@ -286,6 +286,28 @@ class ExpectationManager(GeneratedMoounitExpectationClient):
                 return exp
         return None
 
+    def _try_replay(
+        self, call_type: str, request_obj: Message
+    ) -> object | None:
+        scope = current_scope.get()
+        if self.recorder.has_replay_expectations(scope):
+            resp, _ = self.recorder.match_and_consume_replay(
+                call_type, request_obj, scope, package_name=self.package_name
+            )
+            if resp is not None:
+                return resp
+
+        if scope == Scope.LOCAL and self.recorder.has_replay_expectations(
+            Scope.SESSION
+        ):
+            resp, _ = self.recorder.match_and_consume_replay(
+                call_type, request_obj, Scope.SESSION, package_name=self.package_name
+            )
+            if resp is not None:
+                return resp
+
+        return None
+
     def _replay_or_fail(
         self, call_type: str, request_obj: Message, default_error_msg: str
     ) -> object:
@@ -323,6 +345,7 @@ class ExpectationManager(GeneratedMoounitExpectationClient):
         default_fn: Callable[[], T],
         record_name: str,
         error_msg: str | None = None,
+        allow_default_fallback: bool = False,
     ) -> T:
         scope = current_scope.get()
         exp = self._consume_expectation(local_list, session_list, matcher)
@@ -345,8 +368,12 @@ class ExpectationManager(GeneratedMoounitExpectationClient):
             else:
                 ret = default_fn()
         else:
-            err = error_msg or f"Unexpected call to {kind}"
-            ret = self._replay_or_fail(kind, req_info, err)
+            if allow_default_fallback:
+                replayed = self._try_replay(kind, req_info)
+                ret = replayed if replayed is not None else default_fn()
+            else:
+                err = error_msg or f"Unexpected call to {kind}"
+                ret = self._replay_or_fail(kind, req_info, err)
 
         self.recorder.record_call(record_name, req_info, ret, scope)
         return ret
@@ -467,6 +494,7 @@ class ExpectationManager(GeneratedMoounitExpectationClient):
             lambda: default_main_command_response(command),
             "send_main_command",
             f"Unexpected command: {command}. If this command is expected, please ensure you have set an expectation using expect_command.",
+            allow_default_fallback=(which == "get_network_status"),
         )
         return resp.SerializeToString()
 

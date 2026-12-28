@@ -4,6 +4,8 @@ use extensions_proto::moosync::types::{GetCacheRequest, SetCacheRequest};
 use serde::de::DeserializeOwned;
 use serde::Serialize;
 
+pub const INFINITE_CACHE_TTL: u64 = u64::MAX;
+
 pub fn get_cache<T: DeserializeOwned>(key: &str) -> MoosyncResult<Option<T>> {
     let req = GetCacheRequest {
         key: key.to_string(),

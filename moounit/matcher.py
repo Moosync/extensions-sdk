@@ -290,6 +290,15 @@ def partial_match(
                 continue
 
             if isinstance(expected_val, Message) and isinstance(actual_val, Message):
+                try:
+                    actual_is_set = actual.HasField(field.name)
+                except ValueError:
+                    actual_is_set = True
+                if not actual_is_set:
+                    return (
+                        False,
+                        f"Missing expected message field '{field_path}' on actual {actual.DESCRIPTOR.name}.",
+                    )
                 matched, err = partial_match(
                     expected_val, actual_val, rules, field_path, root_call
                 )

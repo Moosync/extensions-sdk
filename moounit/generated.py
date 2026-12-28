@@ -157,6 +157,9 @@ MAIN_COMMAND_DEFAULT_RESPONSES: dict[str, Callable[[], extensions_pb2.MainComman
     "get_listening_history": lambda: extensions_pb2.MainCommandResponse(
         get_listening_history=extensions_pb2.GetListeningHistoryResponse()
     ),
+    "get_network_status": lambda: extensions_pb2.MainCommandResponse(
+        get_network_status=extensions_pb2.GetNetworkStatusResponse()
+    ),
 }
 
 
@@ -896,6 +899,22 @@ class GeneratedMoounitExpectationClient:
             (lambda r=res_val: extensions_pb2.MainCommandResponse(get_listening_history=r()))
             if callable(res_val)
             else extensions_pb2.MainCommandResponse(get_listening_history=res_val)
+        )
+        self.expect_command(cmd, res, times=times)
+
+    def expect_get_network_status(
+        self,
+        req: extensions_pb2.GetNetworkStatusRequest,
+        response: extensions_pb2.GetNetworkStatusResponse | Callable[[], extensions_pb2.GetNetworkStatusResponse] | None = None,
+        times: int = 1,
+    ) -> None:
+        """Expects host call to get_network_status: Reports whether the host device currently has network connectivity."""
+        cmd = extensions_pb2.MainCommand(get_network_status=req)
+        res_val = response if response is not None else extensions_pb2.GetNetworkStatusResponse()
+        res = (
+            (lambda r=res_val: extensions_pb2.MainCommandResponse(get_network_status=r()))
+            if callable(res_val)
+            else extensions_pb2.MainCommandResponse(get_network_status=res_val)
         )
         self.expect_command(cmd, res, times=times)
 

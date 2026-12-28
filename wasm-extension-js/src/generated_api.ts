@@ -95,6 +95,8 @@ import {
   GetTopGenresResponse,
   GetListeningHistoryRequest,
   GetListeningHistoryResponse,
+  GetNetworkStatusRequest,
+  GetNetworkStatusResponse,
 } from "./protos/extensions_pb.js";
 import { sendMainCommand } from "./utils.js";
 
@@ -921,6 +923,24 @@ export async function getListeningHistory(req?: GetListeningHistoryRequest): Pro
     })
   );
   if (response.response.case === "getListeningHistory") {
+    return response.response.value;
+  }
+  return undefined;
+}
+
+/**
+ * Reports whether the host device currently has network connectivity.
+ */
+export async function getNetworkStatus(req?: GetNetworkStatusRequest): Promise<GetNetworkStatusResponse | undefined> {
+  const response = await sendMainCommand(
+    new MainCommand({
+      command: {
+        case: "getNetworkStatus",
+        value: req ?? new GetNetworkStatusRequest(),
+      },
+    })
+  );
+  if (response.response.case === "getNetworkStatus") {
     return response.response.value;
   }
   return undefined;

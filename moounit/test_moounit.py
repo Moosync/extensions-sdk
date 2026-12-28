@@ -18,6 +18,8 @@ from core.types.protos.extensions_pb2 import (
     ExtensionCommandResponse,
     ExtensionManifest,
     GetCacheRequest,
+    GetNetworkStatusRequest,
+    GetNetworkStatusResponse,
     GetPreferenceRequest,
     GetSecureRequest,
     GetSecureResponse,
@@ -33,6 +35,7 @@ from core.types.protos.extensions_pb2 import (
     PreferenceData,
     ReadSockRequest,
     ReadSockResponse,
+    RegisterUserPreferenceRequest,
     RemoveSongRequest,
     RequestedAlbumSongsResponse,
     RequestedArtistSongsResponse,
@@ -1933,3 +1936,96 @@ def test_complete_webview_login_forwards_to_oauth_callback():
             "value": "abc",
         }
     ]
+
+
+def test_default_get_network_status_is_online():
+    cmd = MainCommand(get_network_status=GetNetworkStatusRequest())
+    res = default_main_command_response(cmd)
+
+    assert res.WhichOneof("response") == "get_network_status"
+    assert res.get_network_status.is_online is True
+
+
+def test_get_network_status_falls_back_to_online_in_replay_mode():
+    recorder = Recorder(record_mode=False)
+    recorder.set_current_test("test_net_fallback")
+    queued_cmd = {
+        "type": "send_main_command",
+        "request": {"get_cache": {"key": "existing"}},
+        "response": {"get_cache": {}},
+    }
+    recorder.replay_test_calls["test_net_fallback"] = [queued_cmd]
+    manager = ExpectationManager(recorder=recorder)
+    token = current_scope.set(Scope.LOCAL)
+    try:
+        empty_manager = ExpectationManager(recorder=Recorder(record_mode=False))
+        empty_res = MainCommandResponse.FromString(
+            empty_manager.handle_main_command(
+                MainCommand(
+                    get_network_status=GetNetworkStatusRequest()
+                ).SerializeToString()
+            )
+        )
+        queued_res = MainCommandResponse.FromString(
+            manager.handle_main_command(
+                MainCommand(
+                    get_network_status=GetNetworkStatusRequest()
+                ).SerializeToString()
+            )
+        )
+    finally:
+        current_scope.reset(token)
+        recorder.clear_current_test()
+
+    assert empty_res.get_network_status.is_online is True
+    assert queued_res.get_network_status.is_online is True
+    assert recorder.replay_test_calls["test_net_fallback"] == [queued_cmd]
+
+
+def test_get_network_status_explicit_offline_expectation_overrides_default():
+    manager = ExpectationManager(recorder=Recorder(record_mode=False))
+    token = current_scope.set(Scope.LOCAL)
+    try:
+        manager.expect_command(
+            MainCommand(get_network_status=GetNetworkStatusRequest()),
+            MainCommandResponse(
+                get_network_status=GetNetworkStatusResponse(is_online=False)
+            ),
+            times=1,
+        )
+        res = MainCommandResponse.FromString(
+            manager.handle_main_command(
+                MainCommand(
+                    get_network_status=GetNetworkStatusRequest()
+                ).SerializeToString()
+            )
+        )
+        manager.verify_and_clear_local_expectations()
+    finally:
+        current_scope.reset(token)
+
+    assert res.get_network_status.is_online is False
+
+
+def test_partial_match_rejects_different_oneof_with_ignored_fields():
+    actual = MainCommand(get_network_status=GetNetworkStatusRequest())
+
+    reg_matched, _ = partial_match(
+        MainCommand(register_user_preference=RegisterUserPreferenceRequest()),
+        actual,
+        ignored_fields=["register_user_preference.prefs"],
+    )
+    sec_matched, _ = partial_match(
+        MainCommand(set_secure=SetSecureRequest(data=PreferenceData(key="k"))),
+        actual,
+        ignored_fields=["set_cache.data"],
+    )
+    http_matched, _ = partial_match(
+        MainCommand(batch_http_request=BatchHttpRequest()),
+        actual,
+        ignored_fields=["requests"],
+    )
+
+    assert reg_matched is False
+    assert sec_matched is False
+    assert http_matched is False

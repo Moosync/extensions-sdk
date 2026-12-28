@@ -94,6 +94,9 @@ def default_main_command_response(cmd: MainCommand) -> MainCommandResponse:
         "get_app_version": lambda: MainCommandResponse(
             get_app_version=extensions_pb2.GetAppVersionResponse(version="1.0.0")
         ),
+        "get_network_status": lambda: MainCommandResponse(
+            get_network_status=extensions_pb2.GetNetworkStatusResponse(is_online=True)
+        ),
         "set_cache": lambda: MainCommandResponse(
             set_cache=extensions_pb2.SetCacheResponse(success=True)
         ),

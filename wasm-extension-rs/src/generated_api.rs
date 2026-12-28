@@ -5,7 +5,7 @@ use extism_pdk::{host_fn, Prost};
 use crate::handler::MoosyncError;
 use crate::types::*;
 
-pub use crate::cache::{get_cache, set_cache, set_cache_with_ttl};
+pub use crate::cache::{get_cache, set_cache, set_cache_with_ttl, INFINITE_CACHE_TTL};
 pub use crate::handler::register_extension;
 pub use crate::platform::get_platform;
 pub use crate::preferences::{
@@ -1121,6 +1121,26 @@ pub fn get_listening_history(req: GetListeningHistoryRequest) -> MoosyncResult<G
         }
 
         if let Some(main_command_response::Response::GetListeningHistory(data)) = res.response {
+            return Ok(data);
+        }
+
+        Err(MoosyncError::String("Host returned invalid response".into()))
+    }
+}
+/// Reports whether the host device currently has network connectivity.
+pub fn get_network_status(req: GetNetworkStatusRequest) -> MoosyncResult<GetNetworkStatusResponse> {
+    unsafe {
+        let cmd = MainCommand {
+            command: Some(main_command::Command::GetNetworkStatus(req)),
+        };
+        let Prost(res) = raw_host::send_main_command(Prost(cmd))
+            .map_err(|e| MoosyncError::String(e.to_string()))?;
+
+        if let Some(main_command_response::Response::Error(e)) = res.response {
+            return Err(MoosyncError::String(e.message));
+        }
+
+        if let Some(main_command_response::Response::GetNetworkStatus(data)) = res.response {
             return Ok(data);
         }
 

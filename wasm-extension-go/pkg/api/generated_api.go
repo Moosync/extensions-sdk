@@ -834,3 +834,19 @@ func GetListeningHistory(req *extensions.GetListeningHistoryRequest) (*extension
 	}
 	return nil, errors.New("Invalid response type from host")
 }
+// GetNetworkStatus Reports whether the host device currently has network connectivity.
+func GetNetworkStatus(req *extensions.GetNetworkStatusRequest) (*extensions.GetNetworkStatusResponse, error) {
+	cmd := &extensions.MainCommand{
+		Command: &extensions.MainCommand_GetNetworkStatus{
+			GetNetworkStatus: req,
+		},
+	}
+	res, err := DispatchMainCommand(cmd)
+	if err != nil {
+		return nil, err
+	}
+	if v, ok := res.Response.(*extensions.MainCommandResponse_GetNetworkStatus); ok {
+		return v.GetNetworkStatus, nil
+	}
+	return nil, errors.New("Invalid response type from host")
+}
