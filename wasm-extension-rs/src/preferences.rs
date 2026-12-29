@@ -138,6 +138,22 @@ pub fn status_group_pref(id: &str, title: &str, subtitle: &str, value: &str) -> 
     }
 }
 
+pub fn single_file_input_pref(
+    id: &str,
+    title: &str,
+    subtitle: &str,
+    filter: Option<&str>,
+) -> PreferenceItem {
+    PreferenceItem {
+        pref_type: PreferenceType::SingleFileInput as i32,
+        id: id.into(),
+        title: title.into(),
+        subtitle: subtitle.into(),
+        validation: filter.unwrap_or_default().into(),
+        ..Default::default()
+    }
+}
+
 pub fn get_preference<T: DeserializeOwned>(key: impl Into<String>) -> MoosyncResult<Option<T>> {
     let resp = api::host_get_preference(GetPreferenceRequest {
         data: Some(PreferenceData {
@@ -322,5 +338,28 @@ mod tests {
         let parsed2: Option<String> =
             extract_pref_value(ProtoStruct { fields: keyed }, "token").unwrap();
         assert_eq!(parsed2.as_deref(), Some("from_key"));
+    }
+
+    #[test]
+    fn test_single_file_input_pref_sets_validation_filter() {
+        let with_filter = single_file_input_pref(
+            "wvd_file",
+            "Widevine Device (.wvd)",
+            "Optional Widevine L3 file",
+            Some("wvd"),
+        );
+        let without_filter =
+            single_file_input_pref("dir_pref", "Folder", "Pick a folder", None);
+
+        assert_eq!(with_filter.pref_type, PreferenceType::SingleFileInput as i32);
+        assert_eq!(with_filter.id, "wvd_file");
+        assert_eq!(with_filter.title, "Widevine Device (.wvd)");
+        assert_eq!(with_filter.subtitle, "Optional Widevine L3 file");
+        assert_eq!(with_filter.validation, "wvd");
+        assert_eq!(
+            without_filter.pref_type,
+            PreferenceType::SingleFileInput as i32
+        );
+        assert_eq!(without_filter.validation, "");
     }
 }
