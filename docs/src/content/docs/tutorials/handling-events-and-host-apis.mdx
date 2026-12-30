@@ -763,7 +763,7 @@ Context menu scopes let your extension inject custom right-click actions on trac
 Notification events fire asynchronously whenever playback, library contents, or extension settings change:
 
 - **`scrobble`** (`PROVIDER_SCOPES.SCROBBLE`): Fires once a playing track crosses Moosync's scrobble threshold.
-- **`song_changed`** and **`song_queue_changed`** (`PROVIDER_SCOPES.PLAYER_DATA_EVENTS`): Fired when the active track or queue list changes (ideal for Now Playing integrations or external status updates).
+- **`song_changed`**, **`song_queue_changed`**, and **`repeat_mode_changed`** (`PROVIDER_SCOPES.PLAYER_DATA_EVENTS`): Fired when the active track, queue list, or repeat mode changes (ideal for Now Playing integrations or remote controllers).
 - **`player_state_changed`**, **`seeked`**, and **`volume_changed`** (`PROVIDER_SCOPES.PLAYER_UI_EVENTS`): Fire on play/pause/stop transitions, timeline seeks, and volume changes.
 - **`song_added`** and **`song_removed`** (`PROVIDER_SCOPES.DATABASE_SONG_EVENTS`), plus **`playlist_added`** and **`playlist_removed`** (`PROVIDER_SCOPES.DATABASE_PLAYLIST_EVENTS`): Fired when items enter or leave the local SQLite database.
 - **`preference_changed`**: Always delivered when a user edits one of your registered extension preferences in Settings.
@@ -791,6 +791,7 @@ Notification events fire asynchronously whenever playback, library contents, or 
                 Ok(())
             }
             fn song_queue_changed(&self, _req: SongQueueChangedRequest) -> MoosyncResult<()> { Ok(()) }
+            fn repeat_mode_changed(&self, _req: RepeatModeChangedRequest) -> MoosyncResult<()> { Ok(()) }
 
             // Requires PROVIDER_SCOPES.PLAYER_UI_EVENTS
             fn player_state_changed(&self, _req: PlayerStateChangedRequest) -> MoosyncResult<()> { Ok(()) }
@@ -839,6 +840,7 @@ Notification events fire asynchronously whenever playback, library contents, or 
         	return nil
         }
         func (s *SampleExtension) SongQueueChanged(req *extensions.SongQueueChangedRequest) error { return nil }
+        func (s *SampleExtension) RepeatModeChanged(req *extensions.RepeatModeChangedRequest) error { return nil }
 
         // Requires PROVIDER_SCOPES.PLAYER_UI_EVENTS
         func (s *SampleExtension) PlayerStateChanged(req *extensions.PlayerStateChangedRequest) error { return nil }
@@ -882,6 +884,9 @@ Notification events fire asynchronously whenever playback, library contents, or 
                 print("Now playing song changed")
 
             def song_queue_changed(self, req):
+                pass
+
+            def repeat_mode_changed(self, req):
                 pass
 
             # Requires PROVIDER_SCOPES.PLAYER_UI_EVENTS
@@ -935,6 +940,7 @@ Notification events fire asynchronously whenever playback, library contents, or 
           console.log("Now playing:", req.song?.song?.title);
         });
         api.on("songQueueChanged", () => {});
+        api.on("repeatModeChanged", () => {});
 
         // Requires PROVIDER_SCOPES.PLAYER_UI_EVENTS
         api.on("playerStateChanged", () => {});
@@ -1209,6 +1215,136 @@ Inside `entry()` or any event callback, your extension can call Moosync's host A
       const payload = new RequestedPlaylistsResponse();
       await api.setCache("playlists:v1", payload, 300);
       const cached = await api.getCache("playlists:v1", RequestedPlaylistsResponse);
+    }
+    ```
+  </TabItem>
+</Tabs>
+
+## Scoped Remote Control & Management APIs
+
+Extensions that act as remote controllers, bridges, or companion UIs can declare fine-grained scopes to control Moosync's player, library, providers, accounts, and settings:
+
+- **`PROVIDER_SCOPES.PLAYER_CONTROLS`**: Transport (`play`, `pause`, `play_pause`, `stop`, `next_song`, `prev_song`), `seek`, `set_volume`, `get_repeat_mode`, `set_repeat`, `shuffle_queue`, and queue mutations (`play_song`, `add_to_queue`, `add_to_queue_next`, `remove_from_queue`, `move_queue_item`, `clear_queue`, `play_queue_index`).
+- **`PROVIDER_SCOPES.LIBRARY_CONTROLS`**: `delete_playlist`, `rename_playlist`, `remove_from_playlist`, and `trigger_scan`.
+- **`PROVIDER_SCOPES.PROVIDER_ACCESS`**: `list_providers`, `search_providers`, and cross-provider queries (`get_provider_playlists`, `get_provider_playlist_content`, `get_provider_playback_details`, `get_provider_recommendations`, `get_provider_lyrics`, `get_provider_artist_songs`, `get_provider_album_songs`).
+- **`PROVIDER_SCOPES.ACCOUNT_MANAGEMENT`**: `list_all_accounts`, `start_account_login`, `perform_account_logout`, and `submit_oauth_callback`.
+- **`PROVIDER_SCOPES.SETTINGS_CONTROLS`**: `list_settings`, `get_setting`, `set_setting`, and `reset_setting` (internal preferences such as `extension_registries` are rejected; extension UI settings use `ext:<package_name>:<key>`).
+
+:::tip[Playbook]
+See [Remote-Control Extensions](../../how-to/remote-control-extensions/) for a full walkthrough of combining these scopes with player events and Moounit tests.
+:::
+
+<Tabs syncKey="lang">
+  <TabItem label="Rust">
+    ```rust title="src/lib.rs"
+    use moosync_edk::{
+        api::{list_providers, list_settings, play_pause, set_repeat},
+        types::{
+            ListProvidersRequest, ListSettingsRequest, PlayPauseRequest, RepeatMode,
+            SetRepeatRequest,
+        },
+    };
+
+    pub fn toggle_and_inspect() -> moosync_edk::MoosyncResult<()> {
+        // Requires PROVIDER_SCOPES.PLAYER_CONTROLS
+        play_pause(PlayPauseRequest {})?;
+        set_repeat(SetRepeatRequest {
+            repeat_mode: RepeatMode::RepeatInfinite as i32,
+        })?;
+
+        // Requires PROVIDER_SCOPES.PROVIDER_ACCESS
+        let providers = list_providers(ListProvidersRequest { scope: None })?;
+        moosync_edk::info!("Active providers: {}", providers.providers.len());
+
+        // Requires PROVIDER_SCOPES.SETTINGS_CONTROLS
+        let settings = list_settings(ListSettingsRequest {})?;
+        moosync_edk::info!("Exposed settings: {}", settings.settings.len());
+        Ok(())
+    }
+    ```
+  </TabItem>
+
+  <TabItem label="Go">
+    ```go title="main.go"
+    import (
+    	extensions "github.com/moosync/moosync/types/extensions"
+    	player "github.com/moosync/moosync/types/player"
+    	"github.com/Moosync/extensions-sdk/wasm-extension-go/pkg/api"
+    )
+
+    func toggleAndInspect() error {
+    	// Requires PROVIDER_SCOPES.PLAYER_CONTROLS
+    	if _, err := api.PlayPause(&extensions.PlayPauseRequest{}); err != nil {
+    		return err
+    	}
+    	if _, err := api.SetRepeat(&extensions.SetRepeatRequest{
+    		RepeatMode: player.RepeatMode_REPEAT_INFINITE,
+    	}); err != nil {
+    		return err
+    	}
+
+    	// Requires PROVIDER_SCOPES.PROVIDER_ACCESS
+    	providers, err := api.ListProviders(&extensions.ListProvidersRequest{})
+    	if err != nil {
+    		return err
+    	}
+    	api.LogInfo("Active providers: %d", len(providers.GetProviders()))
+
+    	// Requires PROVIDER_SCOPES.SETTINGS_CONTROLS
+    	settings, err := api.ListSettings(&extensions.ListSettingsRequest{})
+    	if err != nil {
+    		return err
+    	}
+    	api.LogInfo("Exposed settings: %d", len(settings.GetSettings()))
+    	return nil
+    }
+    ```
+  </TabItem>
+
+  <TabItem label="Python">
+    ```python title="main.py"
+    from core.types.protos import extensions_pb2, player_pb2
+    from moosync_edk import list_providers, list_settings, play_pause, set_repeat
+
+    def toggle_and_inspect():
+        # Requires PROVIDER_SCOPES.PLAYER_CONTROLS
+        play_pause()
+        set_repeat(
+            extensions_pb2.SetRepeatRequest(
+                repeat_mode=player_pb2.RepeatMode.REPEAT_INFINITE
+            )
+        )
+
+        # Requires PROVIDER_SCOPES.PROVIDER_ACCESS
+        providers = list_providers()
+        print(f"Active providers: {len(providers.providers)}")
+
+        # Requires PROVIDER_SCOPES.SETTINGS_CONTROLS
+        settings = list_settings()
+        print(f"Exposed settings: {len(settings.settings)}")
+    ```
+  </TabItem>
+
+  <TabItem label="TypeScript">
+    ```ts title="src/index.ts"
+    import { RepeatMode, SetRepeatRequest, getApi } from "wasm-extension-js";
+
+    export async function toggleAndInspect() {
+      const api = getApi();
+
+      // Requires PROVIDER_SCOPES.PLAYER_CONTROLS
+      await api.playPause();
+      await api.setRepeat(
+        new SetRepeatRequest({ repeatMode: RepeatMode.REPEAT_INFINITE }),
+      );
+
+      // Requires PROVIDER_SCOPES.PROVIDER_ACCESS
+      const providers = await api.listProviders();
+      console.log("Active providers:", providers?.providers.length ?? 0);
+
+      // Requires PROVIDER_SCOPES.SETTINGS_CONTROLS
+      const settings = await api.listSettings();
+      console.log("Exposed settings:", settings?.settings.length ?? 0);
     }
     ```
   </TabItem>

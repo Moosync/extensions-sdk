@@ -1,0 +1,213 @@
+---
+title: Remote-Control Extensions
+description: Playbook for building companion UIs, media bridges, and controller extensions using Moosync's scoped player, library, provider, account, and settings APIs.
+---
+
+import { Tabs, TabItem } from "@astrojs/starlight/components";
+
+Moosync exposes five fine-grained control scopes so extensions can drive playback, manage local playlists, browse or search other installed providers, manage provider accounts, and edit settings without bypassing host permissions.
+
+## 1. Declare Only the Scopes You Need
+
+Every control RPC is scope-checked on the host (`ExtensionError::MissingScope` if omitted). Declare only the scopes required by your extension in `BUILD` with clear justifications:
+
+```starlark title="my_remote/BUILD"
+load("@extensions_sdk//:defs.bzl", "PROVIDER_SCOPES", "rust_extension")
+
+rust_extension(
+    name = "my_remote",
+    srcs = glob(["src/**/*.rs"]),
+    package_name = "app.moosync.my_remote",
+    display_name = "My Remote Controller",
+    version = "0.1.0",
+    scopes = {
+        PROVIDER_SCOPES.PLAYER_DATA_EVENTS: "Stream track, queue, and repeat changes to connected clients",
+        PROVIDER_SCOPES.PLAYER_UI_EVENTS: "Stream play/pause, seek, and volume updates to connected clients",
+        PROVIDER_SCOPES.PLAYER_CONTROLS: "Control playback transport, volume, repeat mode, and the queue",
+        PROVIDER_SCOPES.LIBRARY_CONTROLS: "Rename or delete playlists and trigger local library scans",
+        PROVIDER_SCOPES.PROVIDER_ACCESS: "Search and browse playlists, lyrics, and recommendations from installed providers",
+        PROVIDER_SCOPES.ACCOUNT_MANAGEMENT: "Display account status and trigger provider login or logout",
+        PROVIDER_SCOPES.SETTINGS_CONTROLS: "Inspect and update Moosync and extension settings remotely",
+    },
+)
+```
+
+## 2. Keep External Clients Synchronized with Events
+
+Pair `PROVIDER_SCOPES.PLAYER_DATA_EVENTS` and `PROVIDER_SCOPES.PLAYER_UI_EVENTS` with initial reads (`get_current_song`, `get_player_state`, `get_volume`, `get_time`, `get_queue`, `get_repeat_mode`) so external clients stay in sync without polling:
+
+| Event | Scope | Payload |
+| :--- | :--- | :--- |
+| `song_changed` | `PROVIDER_SCOPES.PLAYER_DATA_EVENTS` | Active `Song` (or empty when cleared) |
+| `song_queue_changed` | `PROVIDER_SCOPES.PLAYER_DATA_EVENTS` | `QueueState` (`songs`, `index`) |
+| `repeat_mode_changed` | `PROVIDER_SCOPES.PLAYER_DATA_EVENTS` | `RepeatMode` (`NO_REPEAT`, `REPEAT_ONCE`, `REPEAT_INFINITE`) |
+| `player_state_changed` | `PROVIDER_SCOPES.PLAYER_UI_EVENTS` | `PlayerState` (`PLAYING`, `PAUSED`, `STOPPED`, `ENDED`, `LOADING`) |
+| `seeked` | `PROVIDER_SCOPES.PLAYER_UI_EVENTS` | New timestamp in seconds (`position`) |
+| `volume_changed` | `PROVIDER_SCOPES.PLAYER_UI_EVENTS` | Current volume (`0.0` to `100.0`) |
+
+## 3. Control Playback, Library, Providers, Accounts, and Settings
+
+### Playback & Queue (`PROVIDER_SCOPES.PLAYER_CONTROLS`)
+
+- **Transport**: `play`, `pause`, `play_pause`, `stop`, `next_song`, `prev_song`.
+- **Seek & volume**: `seek` requires a finite non-negative position in seconds; `set_volume` requires a finite value between `0.0` and `100.0`.
+- **Repeat & shuffle**: `get_repeat_mode`, `set_repeat` (`RepeatMode`), and `shuffle_queue`.
+- **Queue mutations**: `play_song` (`clear_queue = true` replaces the queue; `false` plays immediately while preserving the rest), `add_to_queue`, `add_to_queue_next`, `remove_from_queue`, `move_queue_item`, `clear_queue`, and `play_queue_index`. Out-of-bounds indices and empty `songs` lists are rejected with an error.
+
+### Library Management (`PROVIDER_SCOPES.LIBRARY_CONTROLS`)
+
+- `delete_playlist(playlist_id)` removes a local playlist.
+- `rename_playlist(playlist_id, name)` renames an existing local playlist (rejects blank names or unknown IDs).
+- `remove_from_playlist(playlist_id, song_ids)` removes specific tracks from a playlist.
+- `trigger_scan()` starts a background local library scan.
+
+### Cross-Provider Browsing (`PROVIDER_SCOPES.PROVIDER_ACCESS`)
+
+- `list_providers(scope?)` returns active extensions, their declared scopes, and primary account status (optionally filtered to a single `ExtensionProviderScope`).
+- `search_providers(query, providers[])` fans out search across all active `SEARCH` providers (or only the package names listed in `providers`).
+- `get_provider_playlists`, `get_provider_playlist_content`, `get_provider_playback_details`, `get_provider_artist_songs`, and `get_provider_album_songs` target a specific `provider` package name.
+- `get_provider_recommendations` and `get_provider_lyrics` accept an optional `provider`; omitting it fans out across all active providers with the matching scope.
+
+### Account Management (`PROVIDER_SCOPES.ACCOUNT_MANAGEMENT`)
+
+- `list_all_accounts()` returns all accounts registered by active extensions.
+- `start_account_login(provider, account_id?)` and `perform_account_logout(provider, account_id?)` target an explicit `account_id` or default to the provider's first registered account.
+- `submit_oauth_callback(callback_url)` forwards a `moosync://...` callback URL to Moosync's OAuth manager and returns any post-login Markdown `extra_content`.
+
+### Settings Controls (`PROVIDER_SCOPES.SETTINGS_CONTROLS`)
+
+- `list_settings()` returns all non-internal built-in preferences plus every active extension's registered UI preferences (prefixed as `ext:<package_name>:<key>`).
+- `get_setting(key)`, `set_setting(key, value)`, and `reset_setting(key)` accept either a known non-internal built-in key or an `ext:<package_name>:<key>` key.
+- Internal host keys (such as `extension_registries`) and unknown keys are rejected. Value types and dropdown/radio option IDs are validated before saving, logging keys apply immediately, and extension preference updates notify the target extension via `preference_changed`.
+
+<Tabs syncKey="lang">
+  <TabItem label="Rust">
+    ```rust title="src/lib.rs"
+    use moosync_edk::{
+        api::{get_setting, search_providers, set_setting},
+        types::{
+            GetSettingRequest, PreferenceValue, SearchProvidersRequest, SetSettingRequest,
+            preference_value,
+        },
+    };
+
+    pub fn search_and_update_setting() -> moosync_edk::MoosyncResult<()> {
+        let results = search_providers(SearchProvidersRequest {
+            query: "synthwave".into(),
+            providers: vec![],
+        })?;
+        moosync_edk::info!("Found {} tracks across providers", results.songs.len());
+
+        let current = get_setting(GetSettingRequest {
+            key: "log_level".into(),
+        })?;
+        moosync_edk::info!("Current log_level: {:?}", current.setting);
+
+        set_setting(SetSettingRequest {
+            key: "log_level".into(),
+            value: Some(PreferenceValue {
+                value: Some(preference_value::Value::StringValue("debug".into())),
+            }),
+        })?;
+        Ok(())
+    }
+    ```
+  </TabItem>
+
+  <TabItem label="Go">
+    ```go title="main.go"
+    import (
+    	extensions "github.com/moosync/moosync/types/extensions"
+    	preferences "github.com/moosync/moosync/types/preferences"
+    	"github.com/Moosync/extensions-sdk/wasm-extension-go/pkg/api"
+    )
+
+    func searchAndUpdateSetting() error {
+    	results, err := api.SearchProviders(&extensions.SearchProvidersRequest{
+    		Query: "synthwave",
+    	})
+    	if err != nil {
+    		return err
+    	}
+    	api.LogInfo("Found %d tracks across providers", len(results.GetSongs()))
+
+    	_, err = api.SetSetting(&extensions.SetSettingRequest{
+    		Key: "log_level",
+    		Value: &preferences.PreferenceValue{
+    			Value: &preferences.PreferenceValue_StringValue{StringValue: "debug"},
+    		},
+    	})
+    	return err
+    }
+    ```
+  </TabItem>
+
+  <TabItem label="Python">
+    ```python title="main.py"
+    from core.types.protos import extensions_pb2, preferences_pb2
+    from moosync_edk import search_providers, set_setting
+
+    def search_and_update_setting():
+        results = search_providers(
+            extensions_pb2.SearchProvidersRequest(query="synthwave")
+        )
+        print(f"Found {len(results.songs)} tracks across providers")
+
+        set_setting(
+            extensions_pb2.SetSettingRequest(
+                key="log_level",
+                value=preferences_pb2.PreferenceValue(string_value="debug"),
+            )
+        )
+    ```
+  </TabItem>
+
+  <TabItem label="TypeScript">
+    ```ts title="src/index.ts"
+    import {
+      PreferenceValue,
+      SearchProvidersRequest,
+      SetSettingRequest,
+      getApi,
+    } from "wasm-extension-js";
+
+    export async function searchAndUpdateSetting() {
+      const api = getApi();
+      const results = await api.searchProviders(
+        new SearchProvidersRequest({ query: "synthwave" }),
+      );
+      console.log("Found tracks:", results?.songs.length ?? 0);
+
+      await api.setSetting(
+        new SetSettingRequest({
+          key: "log_level",
+          value: new PreferenceValue({
+            value: { case: "stringValue", value: "debug" },
+          }),
+        }),
+      );
+    }
+    ```
+  </TabItem>
+</Tabs>
+
+## 4. Test Remote-Control Flows with Moounit
+
+Moounit exposes generated `expect_*` matchers for all 39 remote-control RPCs and a typed `repeat_mode_changed` event helper:
+
+```python title="my_remote/test.py"
+from core.types.protos.extensions_pb2 import (
+    PlayPauseRequest,
+    PlayPauseResponse,
+    RepeatModeChangedRequest,
+)
+from core.types.protos.player_pb2 import RepeatMode
+from moounit import Moounit
+
+
+def test_repeat_event_and_control(entry: Moounit):
+    entry.expect_play_pause(PlayPauseRequest(), PlayPauseResponse())
+    entry.repeat_mode_changed(
+        RepeatModeChangedRequest(repeat_mode=RepeatMode.REPEAT_ONCE)
+    )
+```

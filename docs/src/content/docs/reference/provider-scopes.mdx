@@ -1,6 +1,6 @@
 ---
 title: Provider Scopes
-description: Reference for all 20 PROVIDER_SCOPES constants, per-language extension events, outgoing host APIs, and SDK helper links.
+description: Reference for all 25 PROVIDER_SCOPES constants, per-language extension events, outgoing host APIs, and SDK helper links.
 ---
 
 import { Tabs, TabItem } from "@astrojs/starlight/components";
@@ -40,10 +40,15 @@ scopes = {
 | `PROVIDER_SCOPES.DATABASE_SONG_EVENTS` | `database_song_events` | Subscribing to local database song additions and removals. |
 | `PROVIDER_SCOPES.DATABASE_PLAYLIST_EVENTS` | `database_playlist_events` | Subscribing to local database playlist additions and removals. |
 | `PROVIDER_SCOPES.PLAYER_UI_EVENTS` | `player_ui_events` | Subscribing to player state, seek, and volume changes. |
-| `PROVIDER_SCOPES.PLAYER_DATA_EVENTS` | `player_data_events` | Subscribing to active track changes and queue updates. |
+| `PROVIDER_SCOPES.PLAYER_DATA_EVENTS` | `player_data_events` | Subscribing to active track changes, queue updates, and repeat mode changes. |
 | `PROVIDER_SCOPES.COVER_ART` | `cover_art` | Providing cover artwork URLs for songs, albums, and artists. |
 | `PROVIDER_SCOPES.PLAYER_PROVIDER` | `player_provider` | Controlling playback as a custom audio player engine. |
 | `PROVIDER_SCOPES.ANALYTICS` | `analytics` | Calling host listening history and top-artist/genre analytics APIs. |
+| `PROVIDER_SCOPES.PLAYER_CONTROLS` | `player_controls` | Controlling playback transport, seek, volume, repeat mode, and queue mutations. |
+| `PROVIDER_SCOPES.LIBRARY_CONTROLS` | `library_controls` | Deleting or renaming playlists, removing playlist songs, and triggering local library scans. |
+| `PROVIDER_SCOPES.PROVIDER_ACCESS` | `provider_access` | Listing active providers and querying their search, playlists, playback details, recommendations, lyrics, artist songs, and album songs. |
+| `PROVIDER_SCOPES.ACCOUNT_MANAGEMENT` | `account_management` | Listing extension accounts, triggering login or logout, and submitting OAuth callbacks. |
+| `PROVIDER_SCOPES.SETTINGS_CONTROLS` | `settings_controls` | Listing, reading, updating, and resetting non-internal host and extension settings. |
 
 ## Extension Events
 
@@ -73,6 +78,7 @@ Each SDK exposes incoming extension events using idiomatic naming for its langua
     | `ContextMenu::context_menu_action` | `SONG_CONTEXT_MENU` / `PLAYLIST_CONTEXT_MENU` | Execute a clicked custom context menu `action_id`. |
     | `PlayerEvents::song_changed` | `PLAYER_DATA_EVENTS` | Active playing track changed. |
     | `PlayerEvents::song_queue_changed` | `PLAYER_DATA_EVENTS` | Playback queue list or order changed. |
+    | `PlayerEvents::repeat_mode_changed` | `PLAYER_DATA_EVENTS` | Playback repeat mode changed. |
     | `PlayerEvents::player_state_changed` | `PLAYER_UI_EVENTS` | Player transitioned between play, pause, and stop. |
     | `PlayerEvents::seeked` | `PLAYER_UI_EVENTS` | Playback position seeked to a new timestamp. |
     | `PlayerEvents::volume_changed` | `PLAYER_UI_EVENTS` | Playback volume level changed. |
@@ -103,7 +109,7 @@ Each SDK exposes incoming extension events using idiomatic naming for its langua
     | `ContextMenu.RequestedSongContextMenu` | `SONG_CONTEXT_MENU` | Return a custom right-click menu item for songs. |
     | `ContextMenu.RequestedPlaylistContextMenu` | `PLAYLIST_CONTEXT_MENU` | Return a custom right-click menu item for a playlist. |
     | `ContextMenu.ContextMenuAction` | `SONG_CONTEXT_MENU` / `PLAYLIST_CONTEXT_MENU` | Execute a clicked custom context menu `ActionId`. |
-    | `PlayerEvents.SongChanged` / `SongQueueChanged` | `PLAYER_DATA_EVENTS` | Active track or playback queue changed. |
+    | `PlayerEvents.SongChanged` / `SongQueueChanged` / `RepeatModeChanged` | `PLAYER_DATA_EVENTS` | Active track, playback queue, or repeat mode changed. |
     | `PlayerEvents.PlayerStateChanged` / `Seeked` / `VolumeChanged` | `PLAYER_UI_EVENTS` | Play state, seek position, or volume changed. |
     | `DatabaseEvents.SongAdded` / `SongRemoved` | `DATABASE_SONG_EVENTS` | Songs inserted into or removed from the host library. |
     | `DatabaseEvents.PlaylistAdded` / `PlaylistRemoved` | `DATABASE_PLAYLIST_EVENTS` | Playlists created or deleted in the host library. |
@@ -132,7 +138,7 @@ Each SDK exposes incoming extension events using idiomatic naming for its langua
     | `requested_song_context_menu(self, req)` | `SONG_CONTEXT_MENU` | Return a custom right-click menu item for songs. |
     | `requested_playlist_context_menu(self, req)` | `PLAYLIST_CONTEXT_MENU` | Return a custom right-click menu item for a playlist. |
     | `context_menu_action(self, req)` | `SONG_CONTEXT_MENU` / `PLAYLIST_CONTEXT_MENU` | Execute a clicked custom context menu `action_id`. |
-    | `song_changed` / `song_queue_changed` | `PLAYER_DATA_EVENTS` | Active track or playback queue changed. |
+    | `song_changed` / `song_queue_changed` / `repeat_mode_changed` | `PLAYER_DATA_EVENTS` | Active track, playback queue, or repeat mode changed. |
     | `player_state_changed` / `seeked` / `volume_changed` | `PLAYER_UI_EVENTS` | Play state, seek position, or volume changed. |
     | `song_added` / `song_removed` | `DATABASE_SONG_EVENTS` | Songs inserted into or removed from the host library. |
     | `playlist_added` / `playlist_removed` | `DATABASE_PLAYLIST_EVENTS` | Playlists created or deleted in the host library. |
@@ -161,7 +167,7 @@ Each SDK exposes incoming extension events using idiomatic naming for its langua
     | `"requestedSongContextMenu"` | `SONG_CONTEXT_MENU` | Return a custom right-click menu item for songs. |
     | `"requestedPlaylistContextMenu"` | `PLAYLIST_CONTEXT_MENU` | Return a custom right-click menu item for a playlist. |
     | `"contextMenuAction"` | `SONG_CONTEXT_MENU` / `PLAYLIST_CONTEXT_MENU` | Execute a clicked custom context menu `actionId`. |
-    | `"songChanged"` / `"songQueueChanged"` | `PLAYER_DATA_EVENTS` | Active track or playback queue changed. |
+    | `"songChanged"` / `"songQueueChanged"` / `"repeatModeChanged"` | `PLAYER_DATA_EVENTS` | Active track, playback queue, or repeat mode changed. |
     | `"playerStateChanged"` / `"seeked"` / `"volumeChanged"` | `PLAYER_UI_EVENTS` | Play state, seek position, or volume changed. |
     | `"songAdded"` / `"songRemoved"` | `DATABASE_SONG_EVENTS` | Songs inserted into or removed from the host library. |
     | `"playlistAdded"` / `"playlistRemoved"` | `DATABASE_PLAYLIST_EVENTS` | Playlists created or deleted in the host library. |
@@ -178,11 +184,16 @@ Extensions can invoke these host methods at any time during `entry()` or inside 
 | :--- | :--- | :--- |
 | Library queries | `get_song`, `get_albums`, `get_artists`, `get_genres`, `get_playlists` | None |
 | Library mutations | `add_songs`, `remove_song`, `update_song`, `add_playlist`, `add_to_playlist` | None |
+| Library controls | `delete_playlist`, `rename_playlist`, `remove_from_playlist`, `trigger_scan` | `PROVIDER_SCOPES.LIBRARY_CONTROLS` |
 | Player inspection | `get_current_song`, `get_player_state`, `get_volume`, `get_time`, `get_queue`, `notify_player_event` | None (`PLAYER_PROVIDER` for custom player events) |
+| Player controls | `play`, `pause`, `play_pause`, `stop`, `next_song`, `prev_song`, `seek`, `set_volume`, `get_repeat_mode`, `set_repeat`, `shuffle_queue`, `play_song`, `add_to_queue`, `add_to_queue_next`, `remove_from_queue`, `move_queue_item`, `clear_queue`, `play_queue_index` | `PROVIDER_SCOPES.PLAYER_CONTROLS` |
+| Provider access | `list_providers`, `search_providers`, `get_provider_playlists`, `get_provider_playlist_content`, `get_provider_playback_details`, `get_provider_recommendations`, `get_provider_lyrics`, `get_provider_artist_songs`, `get_provider_album_songs` | `PROVIDER_SCOPES.PROVIDER_ACCESS` |
 | Preferences & keyring | `get_preference`, `set_preference`, `get_secure`, `set_secure`, `register_user_preference`, `unregister_user_preference` | Scoped automatically to `package_name` |
+| Settings controls | `list_settings`, `get_setting`, `set_setting`, `reset_setting` | `PROVIDER_SCOPES.SETTINGS_CONTROLS` |
 | Accounts & browser | `register_oauth`, `open_external_url`, `set_account`, `extensions_updated` | None |
+| Account management | `list_all_accounts`, `start_account_login`, `perform_account_logout`, `submit_oauth_callback` | `PROVIDER_SCOPES.ACCOUNT_MANAGEMENT` |
 | Listening analytics | `get_analytics`, `get_top_artists`, `get_top_genres`, `get_listening_history` | `PROVIDER_SCOPES.ANALYTICS` |
-| System metadata | `system_time`, `get_app_version` | None |
+| System metadata | `system_time`, `get_app_version`, `get_network_status` | None |
 
 ## SDK Helpers
 

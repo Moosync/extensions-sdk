@@ -119,6 +119,7 @@ export default defineConfig({
             { slug: "how-to/extension-repository" },
             { slug: "how-to/binaries-and-hashes" },
             { slug: "how-to/multi-platform" },
+            { slug: "how-to/remote-control-extensions" },
             { slug: "how-to/troubleshooting" },
           ],
         },

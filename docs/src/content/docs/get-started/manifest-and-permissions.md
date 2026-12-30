@@ -46,7 +46,7 @@ rust_extension(
 
 ## Provider Scopes (`scopes`)
 
-Provider scopes tell Moosync which application events your extension implements and which restricted host APIs (such as listening analytics) it can call. Pass a dictionary mapping `PROVIDER_SCOPES` constants to user-facing justification strings:
+Provider scopes tell Moosync which application events your extension implements and which restricted host APIs (such as listening analytics or remote playback, library, provider, account, and settings controls) it can call. Pass a dictionary mapping `PROVIDER_SCOPES` constants to user-facing justification strings:
 
 ```starlark title="my_extension/BUILD"
     # Map each requested scope to a clear user-facing justification
@@ -57,7 +57,7 @@ Provider scopes tell Moosync which application events your extension implements 
     },
 ```
 
-See [Provider Scopes](../../reference/provider-scopes/) for the complete list of all 20 scopes and the extension events each one unlocks.
+See [Provider Scopes](../../reference/provider-scopes/) for the complete list of all 25 scopes and the extension events and host APIs each one unlocks.
 
 ## Network Domains (`allowed_hosts`)
 

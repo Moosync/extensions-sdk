@@ -59,6 +59,7 @@ use extism_pdk::{plugin_fn, FnResult, Prost};
 pub use duration_proto;
 pub use extension_service_proto;
 pub use extensions_proto;
+pub use player_proto;
 pub use preferences_proto;
 pub use prost;
 pub use prost_types;
@@ -98,6 +99,7 @@ pub mod types {
         value, ListValue, Struct, Value,
     };
     pub use extensions_proto::timestamp_proto::google::protobuf::Timestamp;
+    pub use player_proto::moosync::types::*;
     pub use preferences_proto::moosync::types::*;
     pub use songs_proto::moosync::types::*;
     pub use themes_proto::moosync::types::*;
