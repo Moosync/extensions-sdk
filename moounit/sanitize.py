@@ -11,6 +11,9 @@ from core.types.protos.songs_pb2 import (
     Song,
 )
 
+# Maximum number of excluded song IDs or keys sent to an extension per request.
+MAX_RECOMMENDATION_EXCLUSIONS = 200
+
 
 def sanitize_key(key: str, package_name: str) -> str:
     if not key or not package_name:
@@ -187,3 +190,7 @@ def sanitize_extension_command(command: ExtensionCommand, package_name: str) -> 
         return
     if not command.package_name:
         command.package_name = package_name
+    if command.WhichOneof("event") == "requested_recommendations":
+        req = command.requested_recommendations
+        del req.exclude_song_ids[MAX_RECOMMENDATION_EXCLUSIONS:]
+        del req.exclude_titles_artists[MAX_RECOMMENDATION_EXCLUSIONS:]

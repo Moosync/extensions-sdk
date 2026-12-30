@@ -42,6 +42,7 @@ from core.types.protos.extensions_pb2 import (
     RequestedArtistSongsResponse,
     RequestedPlaylistSongsResponse,
     RequestedPlaylistsResponse,
+    RequestedRecommendationsRequest,
     RequestedRecommendationsResponse,
     RequestedSearchResultResponse,
     RequestedSongFromIdResponse,
@@ -91,6 +92,7 @@ from moounit.models import Scope
 from moounit.pytest_plugin import pytest_collection_modifyitems
 from moounit.recorder import Recorder, _matches_filter
 from moounit.sanitize import (
+    MAX_RECOMMENDATION_EXCLUSIONS,
     sanitize_album,
     sanitize_artist,
     sanitize_extension_command,
@@ -1051,7 +1053,7 @@ def test_extism_http_interception(tmp_path):
     try:
         manifest_proto = ExtensionManifest(
             moosync_extension=True,
-            name="mock_ext",
+            package_name="mock_ext",
             display_name="mock_ext",
             version="1.0.0",
             extension_entry="entry.wasm",
@@ -2084,3 +2086,38 @@ def test_recorder_gzip_expectations_filtered_merge(tmp_path):
     assert "test_existing" in data["tests"]
     assert "test_new" in data["tests"]
     assert len(data["tests"]["test_new"]) == 1
+
+
+def test_sanitize_extension_command_caps_recommendation_exclusions():
+    ids = [f"ext:{i}" for i in range(MAX_RECOMMENDATION_EXCLUSIONS + 25)]
+    keys = [f"title {i}|artist {i}" for i in range(MAX_RECOMMENDATION_EXCLUSIONS + 10)]
+    cmd = ExtensionCommand(
+        requested_recommendations=RequestedRecommendationsRequest(
+            exclude_song_ids=ids,
+            exclude_titles_artists=keys,
+        )
+    )
+
+    sanitize_extension_command(cmd, "app.moosync.test")
+
+    req = cmd.requested_recommendations
+    assert cmd.package_name == "app.moosync.test"
+    assert list(req.exclude_song_ids) == ids[:MAX_RECOMMENDATION_EXCLUSIONS]
+    assert list(req.exclude_titles_artists) == keys[:MAX_RECOMMENDATION_EXCLUSIONS]
+
+
+def test_sanitize_extension_command_preserves_short_recommendation_exclusions():
+    ids = ["ext:a", "other:b", "local:c"]
+    keys = ["song a|artist a", "song b|artist b"]
+    cmd = ExtensionCommand(
+        requested_recommendations=RequestedRecommendationsRequest(
+            exclude_song_ids=ids,
+            exclude_titles_artists=keys,
+        )
+    )
+
+    sanitize_extension_command(cmd, "app.moosync.test")
+
+    req = cmd.requested_recommendations
+    assert list(req.exclude_song_ids) == ids
+    assert list(req.exclude_titles_artists) == keys
