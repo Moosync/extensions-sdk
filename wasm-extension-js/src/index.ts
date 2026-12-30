@@ -55,6 +55,7 @@ export * from "./utils";
 export * from "./helpers";
 export * from "./protos/extension_service_pb";
 export * from "./protos/extensions_pb";
+export * from "./protos/player_pb";
 export * from "./protos/preferences_pb";
 export * from "./protos/songs_pb";
 export * from "./protos/ui_pb";

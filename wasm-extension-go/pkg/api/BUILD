@@ -43,6 +43,7 @@ go_library(
     deps = [
         "//protos:extension_service_go_proto",
         "//protos:extensions_go_proto",
+        "//protos:player_go_proto",
         "//protos:preferences_go_proto",
         "//protos:songs_go_proto",
         "//protos:themes_go_proto",

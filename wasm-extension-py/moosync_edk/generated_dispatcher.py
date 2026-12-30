@@ -203,6 +203,11 @@ def handle_extension_command() -> int:
         if handler is not None:
             handler(getattr(cmd, "song_changed"))
         return 0
+    if which == "repeat_mode_changed":
+        handler = getattr(inst, "repeat_mode_changed", None)
+        if handler is not None:
+            handler(getattr(cmd, "repeat_mode_changed"))
+        return 0
     if which == "song_added":
         handler = getattr(inst, "song_added", None)
         if handler is not None:

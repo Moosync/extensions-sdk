@@ -59,6 +59,7 @@ genrule(
         "@moosync//core/types/protos:songs.proto",
         "@moosync//core/types/protos:themes.proto",
         "@moosync//core/types/protos:extensions.proto",
+        "@moosync//core/types/protos:player.proto",
         "//protos:extension_service.proto",
         "@com_google_protobuf//:descriptor_proto_srcs",
         "@com_google_protobuf//:well_known_type_protos",
@@ -70,6 +71,8 @@ genrule(
         "src/protos/extension_service_pb.js",
         "src/protos/extensions_pb.d.ts",
         "src/protos/extensions_pb.js",
+        "src/protos/player_pb.d.ts",
+        "src/protos/player_pb.js",
         "src/protos/preferences_pb.d.ts",
         "src/protos/preferences_pb.js",
         "src/protos/songs_pb.d.ts",
@@ -113,6 +116,7 @@ genrule(
             $(location @moosync//core/types/protos:songs.proto) \
             $(location @moosync//core/types/protos:themes.proto) \
             $(location @moosync//core/types/protos:extensions.proto) \
+            $(location @moosync//core/types/protos:player.proto) \
             "$$EXT_SRV"
 
         find "$$OUT_DIR" -mindepth 2 -type f -exec mv -f {} "$$OUT_DIR/" \\;
@@ -135,6 +139,9 @@ genrule(
         "lib/src/protos/extensions_pb.d.ts",
         "lib/src/protos/extensions_pb.js",
         "lib/src/protos/extensions_pbjs",
+        "lib/src/protos/player_pb.d.ts",
+        "lib/src/protos/player_pb.js",
+        "lib/src/protos/player_pbjs",
         "lib/src/protos/preferences_pb.d.ts",
         "lib/src/protos/preferences_pb.js",
         "lib/src/protos/preferences_pbjs",
@@ -178,6 +185,8 @@ ts_project(
         ":src/protos/extension_service_pb.js",
         ":src/protos/extensions_pb.d.ts",
         ":src/protos/extensions_pb.js",
+        ":src/protos/player_pb.d.ts",
+        ":src/protos/player_pb.js",
         ":src/protos/preferences_pb.d.ts",
         ":src/protos/preferences_pb.js",
         ":src/protos/songs_pb.d.ts",

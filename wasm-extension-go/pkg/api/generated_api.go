@@ -9,6 +9,7 @@ import (
 	extensions "github.com/moosync/moosync/types/extensions"
 )
 
+// Provider defines callbacks for ProviderService events dispatched by the host.
 type Provider interface {
  // GetRemoteUrl Resolves playback streaming URL or resource location for a remote track.
 	GetRemoteUrl(req *extensions.GetRemoteUrlRequest) (*extensions.GetRemoteUrlResponse, error)
@@ -37,12 +38,14 @@ type Provider interface {
  // CustomRequest Handles generic or provider-specific custom extension RPC requests.
 	CustomRequest(req *extensions.CustomRequest) (*extensions.CustomRequestResponse, error)
 }
+// Accounts defines callbacks for AccountsService events dispatched by the host.
 type Accounts interface {
  // PerformAccountLogin Initiates user login or credentials prompt for extension account.
 	PerformAccountLogin(req *extensions.PerformAccountLoginRequest) (*extensions.PerformAccountLoginResponse, error)
  // OauthCallback Handles OAuth authorization redirection callback token exchange.
 	OauthCallback(req *extensions.OauthCallbackRequest) (*extensions.OauthCallbackResponse, error)
 }
+// ContextMenu defines callbacks for ContextMenuService events dispatched by the host.
 type ContextMenu interface {
  // RequestedSongContextMenu Provides custom contextual menu items for a selected song.
 	RequestedSongContextMenu(req *extensions.RequestedSongContextMenuRequest) (*extensions.RequestedSongContextMenuResponse, error)
@@ -51,6 +54,7 @@ type ContextMenu interface {
  // ContextMenuAction Invoked when a user selects a custom context menu item.
 	ContextMenuAction(req *extensions.ContextMenuActionRequest) (*extensions.ContextMenuActionResponse, error)
 }
+// PlayerEvents defines callbacks for PlayerEventsService events dispatched by the host.
 type PlayerEvents interface {
  // SongQueueChanged Notified when the playback queue order or track list changes.
 	SongQueueChanged(req *extensions.SongQueueChangedRequest) error
@@ -62,7 +66,10 @@ type PlayerEvents interface {
 	PlayerStateChanged(req *extensions.PlayerStateChangedRequest) error
  // SongChanged Notified when the currently playing track changes.
 	SongChanged(req *extensions.SongChangedRequest) error
+ // RepeatModeChanged Notified when the player repeat mode changes.
+	RepeatModeChanged(req *extensions.RepeatModeChangedRequest) error
 }
+// DatabaseEvents defines callbacks for DatabaseEventsService events dispatched by the host.
 type DatabaseEvents interface {
  // SongAdded Notified when a new song is added to the host database.
 	SongAdded(req *extensions.SongAddedRequest) error
@@ -73,10 +80,12 @@ type DatabaseEvents interface {
  // PlaylistRemoved Notified when a playlist is deleted from the host database.
 	PlaylistRemoved(req *extensions.PlaylistRemovedRequest) error
 }
+// PreferenceEvents defines callbacks for PreferenceEventsService events dispatched by the host.
 type PreferenceEvents interface {
  // PreferenceChanged Notified when an extension preference value is modified by user.
 	PreferenceChanged(req *extensions.PreferenceChangedRequest) error
 }
+// PlayerProvider defines callbacks for PlayerProviderService events dispatched by the host.
 type PlayerProvider interface {
  // CanPlay Determines whether this player provider is capable of playing the given track.
 	CanPlay(req *extensions.CanPlayRequest) (*extensions.CanPlayResponse, error)
@@ -847,6 +856,630 @@ func GetNetworkStatus(req *extensions.GetNetworkStatusRequest) (*extensions.GetN
 	}
 	if v, ok := res.Response.(*extensions.MainCommandResponse_GetNetworkStatus); ok {
 		return v.GetNetworkStatus, nil
+	}
+	return nil, errors.New("Invalid response type from host")
+}
+// Play Starts or resumes playback (requires PlayerControls scope).
+func Play(req *extensions.PlayRequest) (*extensions.PlayResponse, error) {
+	cmd := &extensions.MainCommand{
+		Command: &extensions.MainCommand_Play{
+			Play: req,
+		},
+	}
+	res, err := DispatchMainCommand(cmd)
+	if err != nil {
+		return nil, err
+	}
+	if v, ok := res.Response.(*extensions.MainCommandResponse_Play); ok {
+		return v.Play, nil
+	}
+	return nil, errors.New("Invalid response type from host")
+}
+// Pause Pauses playback (requires PlayerControls scope).
+func Pause(req *extensions.PauseRequest) (*extensions.PauseResponse, error) {
+	cmd := &extensions.MainCommand{
+		Command: &extensions.MainCommand_Pause{
+			Pause: req,
+		},
+	}
+	res, err := DispatchMainCommand(cmd)
+	if err != nil {
+		return nil, err
+	}
+	if v, ok := res.Response.(*extensions.MainCommandResponse_Pause); ok {
+		return v.Pause, nil
+	}
+	return nil, errors.New("Invalid response type from host")
+}
+// PlayPause Toggles playback between playing and paused (requires PlayerControls scope).
+func PlayPause(req *extensions.PlayPauseRequest) (*extensions.PlayPauseResponse, error) {
+	cmd := &extensions.MainCommand{
+		Command: &extensions.MainCommand_PlayPause{
+			PlayPause: req,
+		},
+	}
+	res, err := DispatchMainCommand(cmd)
+	if err != nil {
+		return nil, err
+	}
+	if v, ok := res.Response.(*extensions.MainCommandResponse_PlayPause); ok {
+		return v.PlayPause, nil
+	}
+	return nil, errors.New("Invalid response type from host")
+}
+// Stop Stops playback (requires PlayerControls scope).
+func Stop(req *extensions.StopRequest) (*extensions.StopResponse, error) {
+	cmd := &extensions.MainCommand{
+		Command: &extensions.MainCommand_Stop{
+			Stop: req,
+		},
+	}
+	res, err := DispatchMainCommand(cmd)
+	if err != nil {
+		return nil, err
+	}
+	if v, ok := res.Response.(*extensions.MainCommandResponse_Stop); ok {
+		return v.Stop, nil
+	}
+	return nil, errors.New("Invalid response type from host")
+}
+// NextSong Advances to the next song in the queue (requires PlayerControls scope).
+func NextSong(req *extensions.NextSongRequest) (*extensions.NextSongResponse, error) {
+	cmd := &extensions.MainCommand{
+		Command: &extensions.MainCommand_NextSong{
+			NextSong: req,
+		},
+	}
+	res, err := DispatchMainCommand(cmd)
+	if err != nil {
+		return nil, err
+	}
+	if v, ok := res.Response.(*extensions.MainCommandResponse_NextSong); ok {
+		return v.NextSong, nil
+	}
+	return nil, errors.New("Invalid response type from host")
+}
+// PrevSong Moves to the previous song in the queue (requires PlayerControls scope).
+func PrevSong(req *extensions.PrevSongRequest) (*extensions.PrevSongResponse, error) {
+	cmd := &extensions.MainCommand{
+		Command: &extensions.MainCommand_PrevSong{
+			PrevSong: req,
+		},
+	}
+	res, err := DispatchMainCommand(cmd)
+	if err != nil {
+		return nil, err
+	}
+	if v, ok := res.Response.(*extensions.MainCommandResponse_PrevSong); ok {
+		return v.PrevSong, nil
+	}
+	return nil, errors.New("Invalid response type from host")
+}
+// Seek Seeks playback to the specified position in seconds (requires PlayerControls scope).
+func Seek(req *extensions.SeekRequest) (*extensions.SeekResponse, error) {
+	cmd := &extensions.MainCommand{
+		Command: &extensions.MainCommand_Seek{
+			Seek: req,
+		},
+	}
+	res, err := DispatchMainCommand(cmd)
+	if err != nil {
+		return nil, err
+	}
+	if v, ok := res.Response.(*extensions.MainCommandResponse_Seek); ok {
+		return v.Seek, nil
+	}
+	return nil, errors.New("Invalid response type from host")
+}
+// SetVolume Sets playback volume from 0 to 100 (requires PlayerControls scope).
+func SetVolume(req *extensions.SetVolumeRequest) (*extensions.SetVolumeResponse, error) {
+	cmd := &extensions.MainCommand{
+		Command: &extensions.MainCommand_SetVolume{
+			SetVolume: req,
+		},
+	}
+	res, err := DispatchMainCommand(cmd)
+	if err != nil {
+		return nil, err
+	}
+	if v, ok := res.Response.(*extensions.MainCommandResponse_SetVolume); ok {
+		return v.SetVolume, nil
+	}
+	return nil, errors.New("Invalid response type from host")
+}
+// GetRepeatMode Gets the current repeat mode (requires PlayerControls scope).
+func GetRepeatMode(req *extensions.GetRepeatModeRequest) (*extensions.GetRepeatModeResponse, error) {
+	cmd := &extensions.MainCommand{
+		Command: &extensions.MainCommand_GetRepeatMode{
+			GetRepeatMode: req,
+		},
+	}
+	res, err := DispatchMainCommand(cmd)
+	if err != nil {
+		return nil, err
+	}
+	if v, ok := res.Response.(*extensions.MainCommandResponse_GetRepeatMode); ok {
+		return v.GetRepeatMode, nil
+	}
+	return nil, errors.New("Invalid response type from host")
+}
+// SetRepeat Sets the current repeat mode (requires PlayerControls scope).
+func SetRepeat(req *extensions.SetRepeatRequest) (*extensions.SetRepeatResponse, error) {
+	cmd := &extensions.MainCommand{
+		Command: &extensions.MainCommand_SetRepeat{
+			SetRepeat: req,
+		},
+	}
+	res, err := DispatchMainCommand(cmd)
+	if err != nil {
+		return nil, err
+	}
+	if v, ok := res.Response.(*extensions.MainCommandResponse_SetRepeat); ok {
+		return v.SetRepeat, nil
+	}
+	return nil, errors.New("Invalid response type from host")
+}
+// ShuffleQueue Shuffles the current playback queue (requires PlayerControls scope).
+func ShuffleQueue(req *extensions.ShuffleQueueRequest) (*extensions.ShuffleQueueResponse, error) {
+	cmd := &extensions.MainCommand{
+		Command: &extensions.MainCommand_ShuffleQueue{
+			ShuffleQueue: req,
+		},
+	}
+	res, err := DispatchMainCommand(cmd)
+	if err != nil {
+		return nil, err
+	}
+	if v, ok := res.Response.(*extensions.MainCommandResponse_ShuffleQueue); ok {
+		return v.ShuffleQueue, nil
+	}
+	return nil, errors.New("Invalid response type from host")
+}
+// PlaySong Plays the supplied songs immediately, optionally clearing the queue (requires PlayerControls scope).
+func PlaySong(req *extensions.PlaySongRequest) (*extensions.PlaySongResponse, error) {
+	cmd := &extensions.MainCommand{
+		Command: &extensions.MainCommand_PlaySong{
+			PlaySong: req,
+		},
+	}
+	res, err := DispatchMainCommand(cmd)
+	if err != nil {
+		return nil, err
+	}
+	if v, ok := res.Response.(*extensions.MainCommandResponse_PlaySong); ok {
+		return v.PlaySong, nil
+	}
+	return nil, errors.New("Invalid response type from host")
+}
+// AddToQueue Appends songs to the end of the playback queue (requires PlayerControls scope).
+func AddToQueue(req *extensions.AddToQueueRequest) (*extensions.AddToQueueResponse, error) {
+	cmd := &extensions.MainCommand{
+		Command: &extensions.MainCommand_AddToQueue{
+			AddToQueue: req,
+		},
+	}
+	res, err := DispatchMainCommand(cmd)
+	if err != nil {
+		return nil, err
+	}
+	if v, ok := res.Response.(*extensions.MainCommandResponse_AddToQueue); ok {
+		return v.AddToQueue, nil
+	}
+	return nil, errors.New("Invalid response type from host")
+}
+// AddToQueueNext Inserts songs to play immediately after the current track (requires PlayerControls scope).
+func AddToQueueNext(req *extensions.AddToQueueNextRequest) (*extensions.AddToQueueNextResponse, error) {
+	cmd := &extensions.MainCommand{
+		Command: &extensions.MainCommand_AddToQueueNext{
+			AddToQueueNext: req,
+		},
+	}
+	res, err := DispatchMainCommand(cmd)
+	if err != nil {
+		return nil, err
+	}
+	if v, ok := res.Response.(*extensions.MainCommandResponse_AddToQueueNext); ok {
+		return v.AddToQueueNext, nil
+	}
+	return nil, errors.New("Invalid response type from host")
+}
+// RemoveFromQueue Removes the item at the given queue index (requires PlayerControls scope).
+func RemoveFromQueue(req *extensions.RemoveFromQueueRequest) (*extensions.RemoveFromQueueResponse, error) {
+	cmd := &extensions.MainCommand{
+		Command: &extensions.MainCommand_RemoveFromQueue{
+			RemoveFromQueue: req,
+		},
+	}
+	res, err := DispatchMainCommand(cmd)
+	if err != nil {
+		return nil, err
+	}
+	if v, ok := res.Response.(*extensions.MainCommandResponse_RemoveFromQueue); ok {
+		return v.RemoveFromQueue, nil
+	}
+	return nil, errors.New("Invalid response type from host")
+}
+// MoveQueueItem Moves a queue item from one index to another (requires PlayerControls scope).
+func MoveQueueItem(req *extensions.MoveQueueItemRequest) (*extensions.MoveQueueItemResponse, error) {
+	cmd := &extensions.MainCommand{
+		Command: &extensions.MainCommand_MoveQueueItem{
+			MoveQueueItem: req,
+		},
+	}
+	res, err := DispatchMainCommand(cmd)
+	if err != nil {
+		return nil, err
+	}
+	if v, ok := res.Response.(*extensions.MainCommandResponse_MoveQueueItem); ok {
+		return v.MoveQueueItem, nil
+	}
+	return nil, errors.New("Invalid response type from host")
+}
+// ClearQueue Clears all items from the playback queue (requires PlayerControls scope).
+func ClearQueue(req *extensions.ClearQueueRequest) (*extensions.ClearQueueResponse, error) {
+	cmd := &extensions.MainCommand{
+		Command: &extensions.MainCommand_ClearQueue{
+			ClearQueue: req,
+		},
+	}
+	res, err := DispatchMainCommand(cmd)
+	if err != nil {
+		return nil, err
+	}
+	if v, ok := res.Response.(*extensions.MainCommandResponse_ClearQueue); ok {
+		return v.ClearQueue, nil
+	}
+	return nil, errors.New("Invalid response type from host")
+}
+// PlayQueueIndex Starts playing the item at the specified queue index (requires PlayerControls scope).
+func PlayQueueIndex(req *extensions.PlayQueueIndexRequest) (*extensions.PlayQueueIndexResponse, error) {
+	cmd := &extensions.MainCommand{
+		Command: &extensions.MainCommand_PlayQueueIndex{
+			PlayQueueIndex: req,
+		},
+	}
+	res, err := DispatchMainCommand(cmd)
+	if err != nil {
+		return nil, err
+	}
+	if v, ok := res.Response.(*extensions.MainCommandResponse_PlayQueueIndex); ok {
+		return v.PlayQueueIndex, nil
+	}
+	return nil, errors.New("Invalid response type from host")
+}
+// DeletePlaylist Deletes a playlist from the host database (requires LibraryControls scope).
+func DeletePlaylist(req *extensions.DeletePlaylistRequest) (*extensions.DeletePlaylistResponse, error) {
+	cmd := &extensions.MainCommand{
+		Command: &extensions.MainCommand_DeletePlaylist{
+			DeletePlaylist: req,
+		},
+	}
+	res, err := DispatchMainCommand(cmd)
+	if err != nil {
+		return nil, err
+	}
+	if v, ok := res.Response.(*extensions.MainCommandResponse_DeletePlaylist); ok {
+		return v.DeletePlaylist, nil
+	}
+	return nil, errors.New("Invalid response type from host")
+}
+// RenamePlaylist Renames an existing playlist in the host database (requires LibraryControls scope).
+func RenamePlaylist(req *extensions.RenamePlaylistRequest) (*extensions.RenamePlaylistResponse, error) {
+	cmd := &extensions.MainCommand{
+		Command: &extensions.MainCommand_RenamePlaylist{
+			RenamePlaylist: req,
+		},
+	}
+	res, err := DispatchMainCommand(cmd)
+	if err != nil {
+		return nil, err
+	}
+	if v, ok := res.Response.(*extensions.MainCommandResponse_RenamePlaylist); ok {
+		return v.RenamePlaylist, nil
+	}
+	return nil, errors.New("Invalid response type from host")
+}
+// RemoveFromPlaylist Removes songs from a playlist in the host database (requires LibraryControls scope).
+func RemoveFromPlaylist(req *extensions.RemoveFromPlaylistRequest) (*extensions.RemoveFromPlaylistResponse, error) {
+	cmd := &extensions.MainCommand{
+		Command: &extensions.MainCommand_RemoveFromPlaylist{
+			RemoveFromPlaylist: req,
+		},
+	}
+	res, err := DispatchMainCommand(cmd)
+	if err != nil {
+		return nil, err
+	}
+	if v, ok := res.Response.(*extensions.MainCommandResponse_RemoveFromPlaylist); ok {
+		return v.RemoveFromPlaylist, nil
+	}
+	return nil, errors.New("Invalid response type from host")
+}
+// TriggerScan Triggers a local library scan (requires LibraryControls scope).
+func TriggerScan(req *extensions.TriggerScanRequest) (*extensions.TriggerScanResponse, error) {
+	cmd := &extensions.MainCommand{
+		Command: &extensions.MainCommand_TriggerScan{
+			TriggerScan: req,
+		},
+	}
+	res, err := DispatchMainCommand(cmd)
+	if err != nil {
+		return nil, err
+	}
+	if v, ok := res.Response.(*extensions.MainCommandResponse_TriggerScan); ok {
+		return v.TriggerScan, nil
+	}
+	return nil, errors.New("Invalid response type from host")
+}
+// ListProviders Lists active extensions and their provider status (requires ProviderAccess scope).
+func ListProviders(req *extensions.ListProvidersRequest) (*extensions.ListProvidersResponse, error) {
+	cmd := &extensions.MainCommand{
+		Command: &extensions.MainCommand_ListProviders{
+			ListProviders: req,
+		},
+	}
+	res, err := DispatchMainCommand(cmd)
+	if err != nil {
+		return nil, err
+	}
+	if v, ok := res.Response.(*extensions.MainCommandResponse_ListProviders); ok {
+		return v.ListProviders, nil
+	}
+	return nil, errors.New("Invalid response type from host")
+}
+// SearchProviders Searches across active search providers (requires ProviderAccess scope).
+func SearchProviders(req *extensions.SearchProvidersRequest) (*extensions.SearchProvidersResponse, error) {
+	cmd := &extensions.MainCommand{
+		Command: &extensions.MainCommand_SearchProviders{
+			SearchProviders: req,
+		},
+	}
+	res, err := DispatchMainCommand(cmd)
+	if err != nil {
+		return nil, err
+	}
+	if v, ok := res.Response.(*extensions.MainCommandResponse_SearchProviders); ok {
+		return v.SearchProviders, nil
+	}
+	return nil, errors.New("Invalid response type from host")
+}
+// GetProviderPlaylists Fetches playlists from a specific provider extension (requires ProviderAccess scope).
+func GetProviderPlaylists(req *extensions.GetProviderPlaylistsRequest) (*extensions.GetProviderPlaylistsResponse, error) {
+	cmd := &extensions.MainCommand{
+		Command: &extensions.MainCommand_GetProviderPlaylists{
+			GetProviderPlaylists: req,
+		},
+	}
+	res, err := DispatchMainCommand(cmd)
+	if err != nil {
+		return nil, err
+	}
+	if v, ok := res.Response.(*extensions.MainCommandResponse_GetProviderPlaylists); ok {
+		return v.GetProviderPlaylists, nil
+	}
+	return nil, errors.New("Invalid response type from host")
+}
+// GetProviderPlaylistContent Fetches playlist tracks from a specific provider extension (requires ProviderAccess scope).
+func GetProviderPlaylistContent(req *extensions.GetProviderPlaylistContentRequest) (*extensions.GetProviderPlaylistContentResponse, error) {
+	cmd := &extensions.MainCommand{
+		Command: &extensions.MainCommand_GetProviderPlaylistContent{
+			GetProviderPlaylistContent: req,
+		},
+	}
+	res, err := DispatchMainCommand(cmd)
+	if err != nil {
+		return nil, err
+	}
+	if v, ok := res.Response.(*extensions.MainCommandResponse_GetProviderPlaylistContent); ok {
+		return v.GetProviderPlaylistContent, nil
+	}
+	return nil, errors.New("Invalid response type from host")
+}
+// GetProviderPlaybackDetails Fetches playback details for a song from a provider extension (requires ProviderAccess scope).
+func GetProviderPlaybackDetails(req *extensions.GetProviderPlaybackDetailsRequest) (*extensions.GetProviderPlaybackDetailsResponse, error) {
+	cmd := &extensions.MainCommand{
+		Command: &extensions.MainCommand_GetProviderPlaybackDetails{
+			GetProviderPlaybackDetails: req,
+		},
+	}
+	res, err := DispatchMainCommand(cmd)
+	if err != nil {
+		return nil, err
+	}
+	if v, ok := res.Response.(*extensions.MainCommandResponse_GetProviderPlaybackDetails); ok {
+		return v.GetProviderPlaybackDetails, nil
+	}
+	return nil, errors.New("Invalid response type from host")
+}
+// GetProviderRecommendations Fetches song recommendations from one or all providers (requires ProviderAccess scope).
+func GetProviderRecommendations(req *extensions.GetProviderRecommendationsRequest) (*extensions.GetProviderRecommendationsResponse, error) {
+	cmd := &extensions.MainCommand{
+		Command: &extensions.MainCommand_GetProviderRecommendations{
+			GetProviderRecommendations: req,
+		},
+	}
+	res, err := DispatchMainCommand(cmd)
+	if err != nil {
+		return nil, err
+	}
+	if v, ok := res.Response.(*extensions.MainCommandResponse_GetProviderRecommendations); ok {
+		return v.GetProviderRecommendations, nil
+	}
+	return nil, errors.New("Invalid response type from host")
+}
+// GetProviderLyrics Fetches lyrics for a song from one or all providers (requires ProviderAccess scope).
+func GetProviderLyrics(req *extensions.GetProviderLyricsRequest) (*extensions.GetProviderLyricsResponse, error) {
+	cmd := &extensions.MainCommand{
+		Command: &extensions.MainCommand_GetProviderLyrics{
+			GetProviderLyrics: req,
+		},
+	}
+	res, err := DispatchMainCommand(cmd)
+	if err != nil {
+		return nil, err
+	}
+	if v, ok := res.Response.(*extensions.MainCommandResponse_GetProviderLyrics); ok {
+		return v.GetProviderLyrics, nil
+	}
+	return nil, errors.New("Invalid response type from host")
+}
+// GetProviderArtistSongs Fetches songs for an artist from a specific provider extension (requires ProviderAccess scope).
+func GetProviderArtistSongs(req *extensions.GetProviderArtistSongsRequest) (*extensions.GetProviderArtistSongsResponse, error) {
+	cmd := &extensions.MainCommand{
+		Command: &extensions.MainCommand_GetProviderArtistSongs{
+			GetProviderArtistSongs: req,
+		},
+	}
+	res, err := DispatchMainCommand(cmd)
+	if err != nil {
+		return nil, err
+	}
+	if v, ok := res.Response.(*extensions.MainCommandResponse_GetProviderArtistSongs); ok {
+		return v.GetProviderArtistSongs, nil
+	}
+	return nil, errors.New("Invalid response type from host")
+}
+// GetProviderAlbumSongs Fetches songs for an album from a specific provider extension (requires ProviderAccess scope).
+func GetProviderAlbumSongs(req *extensions.GetProviderAlbumSongsRequest) (*extensions.GetProviderAlbumSongsResponse, error) {
+	cmd := &extensions.MainCommand{
+		Command: &extensions.MainCommand_GetProviderAlbumSongs{
+			GetProviderAlbumSongs: req,
+		},
+	}
+	res, err := DispatchMainCommand(cmd)
+	if err != nil {
+		return nil, err
+	}
+	if v, ok := res.Response.(*extensions.MainCommandResponse_GetProviderAlbumSongs); ok {
+		return v.GetProviderAlbumSongs, nil
+	}
+	return nil, errors.New("Invalid response type from host")
+}
+// ListAllAccounts Lists all accounts exposed by active extensions (requires AccountManagement scope).
+func ListAllAccounts(req *extensions.ListAllAccountsRequest) (*extensions.ListAllAccountsResponse, error) {
+	cmd := &extensions.MainCommand{
+		Command: &extensions.MainCommand_ListAllAccounts{
+			ListAllAccounts: req,
+		},
+	}
+	res, err := DispatchMainCommand(cmd)
+	if err != nil {
+		return nil, err
+	}
+	if v, ok := res.Response.(*extensions.MainCommandResponse_ListAllAccounts); ok {
+		return v.ListAllAccounts, nil
+	}
+	return nil, errors.New("Invalid response type from host")
+}
+// StartAccountLogin Initiates account login for a provider extension (requires AccountManagement scope).
+func StartAccountLogin(req *extensions.StartAccountLoginRequest) (*extensions.StartAccountLoginResponse, error) {
+	cmd := &extensions.MainCommand{
+		Command: &extensions.MainCommand_StartAccountLogin{
+			StartAccountLogin: req,
+		},
+	}
+	res, err := DispatchMainCommand(cmd)
+	if err != nil {
+		return nil, err
+	}
+	if v, ok := res.Response.(*extensions.MainCommandResponse_StartAccountLogin); ok {
+		return v.StartAccountLogin, nil
+	}
+	return nil, errors.New("Invalid response type from host")
+}
+// PerformAccountLogout Logs out of an account for a provider extension (requires AccountManagement scope).
+func PerformAccountLogout(req *extensions.PerformAccountLogoutRequest) (*extensions.PerformAccountLogoutResponse, error) {
+	cmd := &extensions.MainCommand{
+		Command: &extensions.MainCommand_PerformAccountLogout{
+			PerformAccountLogout: req,
+		},
+	}
+	res, err := DispatchMainCommand(cmd)
+	if err != nil {
+		return nil, err
+	}
+	if v, ok := res.Response.(*extensions.MainCommandResponse_PerformAccountLogout); ok {
+		return v.PerformAccountLogout, nil
+	}
+	return nil, errors.New("Invalid response type from host")
+}
+// SubmitOauthCallback Submits an OAuth callback URL to the host OAuth manager (requires AccountManagement scope).
+func SubmitOauthCallback(req *extensions.SubmitOauthCallbackRequest) (*extensions.SubmitOauthCallbackResponse, error) {
+	cmd := &extensions.MainCommand{
+		Command: &extensions.MainCommand_SubmitOauthCallback{
+			SubmitOauthCallback: req,
+		},
+	}
+	res, err := DispatchMainCommand(cmd)
+	if err != nil {
+		return nil, err
+	}
+	if v, ok := res.Response.(*extensions.MainCommandResponse_SubmitOauthCallback); ok {
+		return v.SubmitOauthCallback, nil
+	}
+	return nil, errors.New("Invalid response type from host")
+}
+// ListSettings Lists non-internal built-in and extension settings (requires SettingsControls scope).
+func ListSettings(req *extensions.ListSettingsRequest) (*extensions.ListSettingsResponse, error) {
+	cmd := &extensions.MainCommand{
+		Command: &extensions.MainCommand_ListSettings{
+			ListSettings: req,
+		},
+	}
+	res, err := DispatchMainCommand(cmd)
+	if err != nil {
+		return nil, err
+	}
+	if v, ok := res.Response.(*extensions.MainCommandResponse_ListSettings); ok {
+		return v.ListSettings, nil
+	}
+	return nil, errors.New("Invalid response type from host")
+}
+// GetSetting Gets a single non-internal built-in or extension setting (requires SettingsControls scope).
+func GetSetting(req *extensions.GetSettingRequest) (*extensions.GetSettingResponse, error) {
+	cmd := &extensions.MainCommand{
+		Command: &extensions.MainCommand_GetSetting{
+			GetSetting: req,
+		},
+	}
+	res, err := DispatchMainCommand(cmd)
+	if err != nil {
+		return nil, err
+	}
+	if v, ok := res.Response.(*extensions.MainCommandResponse_GetSetting); ok {
+		return v.GetSetting, nil
+	}
+	return nil, errors.New("Invalid response type from host")
+}
+// SetSetting Updates a non-internal built-in or extension setting (requires SettingsControls scope).
+func SetSetting(req *extensions.SetSettingRequest) (*extensions.SetSettingResponse, error) {
+	cmd := &extensions.MainCommand{
+		Command: &extensions.MainCommand_SetSetting{
+			SetSetting: req,
+		},
+	}
+	res, err := DispatchMainCommand(cmd)
+	if err != nil {
+		return nil, err
+	}
+	if v, ok := res.Response.(*extensions.MainCommandResponse_SetSetting); ok {
+		return v.SetSetting, nil
+	}
+	return nil, errors.New("Invalid response type from host")
+}
+// ResetSetting Resets a non-internal built-in or extension setting to its default (requires SettingsControls scope).
+func ResetSetting(req *extensions.ResetSettingRequest) (*extensions.ResetSettingResponse, error) {
+	cmd := &extensions.MainCommand{
+		Command: &extensions.MainCommand_ResetSetting{
+			ResetSetting: req,
+		},
+	}
+	res, err := DispatchMainCommand(cmd)
+	if err != nil {
+		return nil, err
+	}
+	if v, ok := res.Response.(*extensions.MainCommandResponse_ResetSetting); ok {
+		return v.ResetSetting, nil
 	}
 	return nil, errors.New("Invalid response type from host")
 }

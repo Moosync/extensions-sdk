@@ -97,6 +97,84 @@ import {
   GetListeningHistoryResponse,
   GetNetworkStatusRequest,
   GetNetworkStatusResponse,
+  PlayRequest,
+  PlayResponse,
+  PauseRequest,
+  PauseResponse,
+  PlayPauseRequest,
+  PlayPauseResponse,
+  StopRequest,
+  StopResponse,
+  NextSongRequest,
+  NextSongResponse,
+  PrevSongRequest,
+  PrevSongResponse,
+  SeekRequest,
+  SeekResponse,
+  SetVolumeRequest,
+  SetVolumeResponse,
+  GetRepeatModeRequest,
+  GetRepeatModeResponse,
+  SetRepeatRequest,
+  SetRepeatResponse,
+  ShuffleQueueRequest,
+  ShuffleQueueResponse,
+  PlaySongRequest,
+  PlaySongResponse,
+  AddToQueueRequest,
+  AddToQueueResponse,
+  AddToQueueNextRequest,
+  AddToQueueNextResponse,
+  RemoveFromQueueRequest,
+  RemoveFromQueueResponse,
+  MoveQueueItemRequest,
+  MoveQueueItemResponse,
+  ClearQueueRequest,
+  ClearQueueResponse,
+  PlayQueueIndexRequest,
+  PlayQueueIndexResponse,
+  DeletePlaylistRequest,
+  DeletePlaylistResponse,
+  RenamePlaylistRequest,
+  RenamePlaylistResponse,
+  RemoveFromPlaylistRequest,
+  RemoveFromPlaylistResponse,
+  TriggerScanRequest,
+  TriggerScanResponse,
+  ListProvidersRequest,
+  ListProvidersResponse,
+  SearchProvidersRequest,
+  SearchProvidersResponse,
+  GetProviderPlaylistsRequest,
+  GetProviderPlaylistsResponse,
+  GetProviderPlaylistContentRequest,
+  GetProviderPlaylistContentResponse,
+  GetProviderPlaybackDetailsRequest,
+  GetProviderPlaybackDetailsResponse,
+  GetProviderRecommendationsRequest,
+  GetProviderRecommendationsResponse,
+  GetProviderLyricsRequest,
+  GetProviderLyricsResponse,
+  GetProviderArtistSongsRequest,
+  GetProviderArtistSongsResponse,
+  GetProviderAlbumSongsRequest,
+  GetProviderAlbumSongsResponse,
+  ListAllAccountsRequest,
+  ListAllAccountsResponse,
+  StartAccountLoginRequest,
+  StartAccountLoginResponse,
+  PerformAccountLogoutRequest,
+  PerformAccountLogoutResponse,
+  SubmitOauthCallbackRequest,
+  SubmitOauthCallbackResponse,
+  ListSettingsRequest,
+  ListSettingsResponse,
+  GetSettingRequest,
+  GetSettingResponse,
+  SetSettingRequest,
+  SetSettingResponse,
+  ResetSettingRequest,
+  ResetSettingResponse,
 } from "./protos/extensions_pb.js";
 import { sendMainCommand } from "./utils.js";
 
@@ -119,7 +197,7 @@ export async function systemTime(req?: SystemTimeRequest): Promise<SystemTimeRes
 }
 
 /**
- * Opens a client socket at the specified path and returns a handle. Requires `allowed_paths`.
+ * Opens a client socket at the specified path and returns a file descriptor handle.
  */
 export async function hostOpenClientFd(req?: OpenClientFdRequest): Promise<OpenClientFdResponse | undefined> {
   const response = await sendMainCommand(
@@ -173,7 +251,7 @@ export async function hostReadSock(req?: ReadSockRequest): Promise<ReadSockRespo
 }
 
 /**
- * Executes a batch of HTTP requests on the host. Requires `allowed_hosts`.
+ * Executes a batch of HTTP requests via the host network runner.
  */
 export async function hostBatchHttpRequest(req?: BatchHttpRequest): Promise<BatchHttpResponse | undefined> {
   const response = await sendMainCommand(
@@ -695,7 +773,7 @@ export async function hostSetCache(req?: SetCacheRequest): Promise<SetCacheRespo
 }
 
 /**
- * Spawns a child process on the host. Requires `binaries` and matching `allowed_paths`.
+ * Spawns a child process on the host system within permitted binary limits.
  */
 export async function hostSpawnProcess(req?: SpawnProcessRequest): Promise<SpawnProcessResponse | undefined> {
   const response = await sendMainCommand(
@@ -803,7 +881,7 @@ export async function notifyPlayerEvent(req?: NotifyPlayerEventRequest): Promise
 }
 
 /**
- * Opens a WebSocket client connection on the host. Requires `allowed_hosts`.
+ * Establishes a WebSocket client connection to a remote WebSocket server.
  */
 export async function hostWsConnect(req?: WsConnectRequest): Promise<WsConnectResponse | undefined> {
   const response = await sendMainCommand(
@@ -941,6 +1019,708 @@ export async function getNetworkStatus(req?: GetNetworkStatusRequest): Promise<G
     })
   );
   if (response.response.case === "getNetworkStatus") {
+    return response.response.value;
+  }
+  return undefined;
+}
+
+/**
+ * Starts or resumes playback (requires PlayerControls scope).
+ */
+export async function play(req?: PlayRequest): Promise<PlayResponse | undefined> {
+  const response = await sendMainCommand(
+    new MainCommand({
+      command: {
+        case: "play",
+        value: req ?? new PlayRequest(),
+      },
+    })
+  );
+  if (response.response.case === "play") {
+    return response.response.value;
+  }
+  return undefined;
+}
+
+/**
+ * Pauses playback (requires PlayerControls scope).
+ */
+export async function pause(req?: PauseRequest): Promise<PauseResponse | undefined> {
+  const response = await sendMainCommand(
+    new MainCommand({
+      command: {
+        case: "pause",
+        value: req ?? new PauseRequest(),
+      },
+    })
+  );
+  if (response.response.case === "pause") {
+    return response.response.value;
+  }
+  return undefined;
+}
+
+/**
+ * Toggles playback between playing and paused (requires PlayerControls scope).
+ */
+export async function playPause(req?: PlayPauseRequest): Promise<PlayPauseResponse | undefined> {
+  const response = await sendMainCommand(
+    new MainCommand({
+      command: {
+        case: "playPause",
+        value: req ?? new PlayPauseRequest(),
+      },
+    })
+  );
+  if (response.response.case === "playPause") {
+    return response.response.value;
+  }
+  return undefined;
+}
+
+/**
+ * Stops playback (requires PlayerControls scope).
+ */
+export async function stop(req?: StopRequest): Promise<StopResponse | undefined> {
+  const response = await sendMainCommand(
+    new MainCommand({
+      command: {
+        case: "stop",
+        value: req ?? new StopRequest(),
+      },
+    })
+  );
+  if (response.response.case === "stop") {
+    return response.response.value;
+  }
+  return undefined;
+}
+
+/**
+ * Advances to the next song in the queue (requires PlayerControls scope).
+ */
+export async function nextSong(req?: NextSongRequest): Promise<NextSongResponse | undefined> {
+  const response = await sendMainCommand(
+    new MainCommand({
+      command: {
+        case: "nextSong",
+        value: req ?? new NextSongRequest(),
+      },
+    })
+  );
+  if (response.response.case === "nextSong") {
+    return response.response.value;
+  }
+  return undefined;
+}
+
+/**
+ * Moves to the previous song in the queue (requires PlayerControls scope).
+ */
+export async function prevSong(req?: PrevSongRequest): Promise<PrevSongResponse | undefined> {
+  const response = await sendMainCommand(
+    new MainCommand({
+      command: {
+        case: "prevSong",
+        value: req ?? new PrevSongRequest(),
+      },
+    })
+  );
+  if (response.response.case === "prevSong") {
+    return response.response.value;
+  }
+  return undefined;
+}
+
+/**
+ * Seeks playback to the specified position in seconds (requires PlayerControls scope).
+ */
+export async function seek(req?: SeekRequest): Promise<SeekResponse | undefined> {
+  const response = await sendMainCommand(
+    new MainCommand({
+      command: {
+        case: "seek",
+        value: req ?? new SeekRequest(),
+      },
+    })
+  );
+  if (response.response.case === "seek") {
+    return response.response.value;
+  }
+  return undefined;
+}
+
+/**
+ * Sets playback volume from 0 to 100 (requires PlayerControls scope).
+ */
+export async function setVolume(req?: SetVolumeRequest): Promise<SetVolumeResponse | undefined> {
+  const response = await sendMainCommand(
+    new MainCommand({
+      command: {
+        case: "setVolume",
+        value: req ?? new SetVolumeRequest(),
+      },
+    })
+  );
+  if (response.response.case === "setVolume") {
+    return response.response.value;
+  }
+  return undefined;
+}
+
+/**
+ * Gets the current repeat mode (requires PlayerControls scope).
+ */
+export async function getRepeatMode(req?: GetRepeatModeRequest): Promise<GetRepeatModeResponse | undefined> {
+  const response = await sendMainCommand(
+    new MainCommand({
+      command: {
+        case: "getRepeatMode",
+        value: req ?? new GetRepeatModeRequest(),
+      },
+    })
+  );
+  if (response.response.case === "getRepeatMode") {
+    return response.response.value;
+  }
+  return undefined;
+}
+
+/**
+ * Sets the current repeat mode (requires PlayerControls scope).
+ */
+export async function setRepeat(req?: SetRepeatRequest): Promise<SetRepeatResponse | undefined> {
+  const response = await sendMainCommand(
+    new MainCommand({
+      command: {
+        case: "setRepeat",
+        value: req ?? new SetRepeatRequest(),
+      },
+    })
+  );
+  if (response.response.case === "setRepeat") {
+    return response.response.value;
+  }
+  return undefined;
+}
+
+/**
+ * Shuffles the current playback queue (requires PlayerControls scope).
+ */
+export async function shuffleQueue(req?: ShuffleQueueRequest): Promise<ShuffleQueueResponse | undefined> {
+  const response = await sendMainCommand(
+    new MainCommand({
+      command: {
+        case: "shuffleQueue",
+        value: req ?? new ShuffleQueueRequest(),
+      },
+    })
+  );
+  if (response.response.case === "shuffleQueue") {
+    return response.response.value;
+  }
+  return undefined;
+}
+
+/**
+ * Plays the supplied songs immediately, optionally clearing the queue (requires PlayerControls scope).
+ */
+export async function playSong(req?: PlaySongRequest): Promise<PlaySongResponse | undefined> {
+  const response = await sendMainCommand(
+    new MainCommand({
+      command: {
+        case: "playSong",
+        value: req ?? new PlaySongRequest(),
+      },
+    })
+  );
+  if (response.response.case === "playSong") {
+    return response.response.value;
+  }
+  return undefined;
+}
+
+/**
+ * Appends songs to the end of the playback queue (requires PlayerControls scope).
+ */
+export async function addToQueue(req?: AddToQueueRequest): Promise<AddToQueueResponse | undefined> {
+  const response = await sendMainCommand(
+    new MainCommand({
+      command: {
+        case: "addToQueue",
+        value: req ?? new AddToQueueRequest(),
+      },
+    })
+  );
+  if (response.response.case === "addToQueue") {
+    return response.response.value;
+  }
+  return undefined;
+}
+
+/**
+ * Inserts songs to play immediately after the current track (requires PlayerControls scope).
+ */
+export async function addToQueueNext(req?: AddToQueueNextRequest): Promise<AddToQueueNextResponse | undefined> {
+  const response = await sendMainCommand(
+    new MainCommand({
+      command: {
+        case: "addToQueueNext",
+        value: req ?? new AddToQueueNextRequest(),
+      },
+    })
+  );
+  if (response.response.case === "addToQueueNext") {
+    return response.response.value;
+  }
+  return undefined;
+}
+
+/**
+ * Removes the item at the given queue index (requires PlayerControls scope).
+ */
+export async function removeFromQueue(req?: RemoveFromQueueRequest): Promise<RemoveFromQueueResponse | undefined> {
+  const response = await sendMainCommand(
+    new MainCommand({
+      command: {
+        case: "removeFromQueue",
+        value: req ?? new RemoveFromQueueRequest(),
+      },
+    })
+  );
+  if (response.response.case === "removeFromQueue") {
+    return response.response.value;
+  }
+  return undefined;
+}
+
+/**
+ * Moves a queue item from one index to another (requires PlayerControls scope).
+ */
+export async function moveQueueItem(req?: MoveQueueItemRequest): Promise<MoveQueueItemResponse | undefined> {
+  const response = await sendMainCommand(
+    new MainCommand({
+      command: {
+        case: "moveQueueItem",
+        value: req ?? new MoveQueueItemRequest(),
+      },
+    })
+  );
+  if (response.response.case === "moveQueueItem") {
+    return response.response.value;
+  }
+  return undefined;
+}
+
+/**
+ * Clears all items from the playback queue (requires PlayerControls scope).
+ */
+export async function clearQueue(req?: ClearQueueRequest): Promise<ClearQueueResponse | undefined> {
+  const response = await sendMainCommand(
+    new MainCommand({
+      command: {
+        case: "clearQueue",
+        value: req ?? new ClearQueueRequest(),
+      },
+    })
+  );
+  if (response.response.case === "clearQueue") {
+    return response.response.value;
+  }
+  return undefined;
+}
+
+/**
+ * Starts playing the item at the specified queue index (requires PlayerControls scope).
+ */
+export async function playQueueIndex(req?: PlayQueueIndexRequest): Promise<PlayQueueIndexResponse | undefined> {
+  const response = await sendMainCommand(
+    new MainCommand({
+      command: {
+        case: "playQueueIndex",
+        value: req ?? new PlayQueueIndexRequest(),
+      },
+    })
+  );
+  if (response.response.case === "playQueueIndex") {
+    return response.response.value;
+  }
+  return undefined;
+}
+
+/**
+ * Deletes a playlist from the host database (requires LibraryControls scope).
+ */
+export async function deletePlaylist(req?: DeletePlaylistRequest): Promise<DeletePlaylistResponse | undefined> {
+  const response = await sendMainCommand(
+    new MainCommand({
+      command: {
+        case: "deletePlaylist",
+        value: req ?? new DeletePlaylistRequest(),
+      },
+    })
+  );
+  if (response.response.case === "deletePlaylist") {
+    return response.response.value;
+  }
+  return undefined;
+}
+
+/**
+ * Renames an existing playlist in the host database (requires LibraryControls scope).
+ */
+export async function renamePlaylist(req?: RenamePlaylistRequest): Promise<RenamePlaylistResponse | undefined> {
+  const response = await sendMainCommand(
+    new MainCommand({
+      command: {
+        case: "renamePlaylist",
+        value: req ?? new RenamePlaylistRequest(),
+      },
+    })
+  );
+  if (response.response.case === "renamePlaylist") {
+    return response.response.value;
+  }
+  return undefined;
+}
+
+/**
+ * Removes songs from a playlist in the host database (requires LibraryControls scope).
+ */
+export async function removeFromPlaylist(req?: RemoveFromPlaylistRequest): Promise<RemoveFromPlaylistResponse | undefined> {
+  const response = await sendMainCommand(
+    new MainCommand({
+      command: {
+        case: "removeFromPlaylist",
+        value: req ?? new RemoveFromPlaylistRequest(),
+      },
+    })
+  );
+  if (response.response.case === "removeFromPlaylist") {
+    return response.response.value;
+  }
+  return undefined;
+}
+
+/**
+ * Triggers a local library scan (requires LibraryControls scope).
+ */
+export async function triggerScan(req?: TriggerScanRequest): Promise<TriggerScanResponse | undefined> {
+  const response = await sendMainCommand(
+    new MainCommand({
+      command: {
+        case: "triggerScan",
+        value: req ?? new TriggerScanRequest(),
+      },
+    })
+  );
+  if (response.response.case === "triggerScan") {
+    return response.response.value;
+  }
+  return undefined;
+}
+
+/**
+ * Lists active extensions and their provider status (requires ProviderAccess scope).
+ */
+export async function listProviders(req?: ListProvidersRequest): Promise<ListProvidersResponse | undefined> {
+  const response = await sendMainCommand(
+    new MainCommand({
+      command: {
+        case: "listProviders",
+        value: req ?? new ListProvidersRequest(),
+      },
+    })
+  );
+  if (response.response.case === "listProviders") {
+    return response.response.value;
+  }
+  return undefined;
+}
+
+/**
+ * Searches across active search providers (requires ProviderAccess scope).
+ */
+export async function searchProviders(req?: SearchProvidersRequest): Promise<SearchProvidersResponse | undefined> {
+  const response = await sendMainCommand(
+    new MainCommand({
+      command: {
+        case: "searchProviders",
+        value: req ?? new SearchProvidersRequest(),
+      },
+    })
+  );
+  if (response.response.case === "searchProviders") {
+    return response.response.value;
+  }
+  return undefined;
+}
+
+/**
+ * Fetches playlists from a specific provider extension (requires ProviderAccess scope).
+ */
+export async function getProviderPlaylists(req?: GetProviderPlaylistsRequest): Promise<GetProviderPlaylistsResponse | undefined> {
+  const response = await sendMainCommand(
+    new MainCommand({
+      command: {
+        case: "getProviderPlaylists",
+        value: req ?? new GetProviderPlaylistsRequest(),
+      },
+    })
+  );
+  if (response.response.case === "getProviderPlaylists") {
+    return response.response.value;
+  }
+  return undefined;
+}
+
+/**
+ * Fetches playlist tracks from a specific provider extension (requires ProviderAccess scope).
+ */
+export async function getProviderPlaylistContent(req?: GetProviderPlaylistContentRequest): Promise<GetProviderPlaylistContentResponse | undefined> {
+  const response = await sendMainCommand(
+    new MainCommand({
+      command: {
+        case: "getProviderPlaylistContent",
+        value: req ?? new GetProviderPlaylistContentRequest(),
+      },
+    })
+  );
+  if (response.response.case === "getProviderPlaylistContent") {
+    return response.response.value;
+  }
+  return undefined;
+}
+
+/**
+ * Fetches playback details for a song from a provider extension (requires ProviderAccess scope).
+ */
+export async function getProviderPlaybackDetails(req?: GetProviderPlaybackDetailsRequest): Promise<GetProviderPlaybackDetailsResponse | undefined> {
+  const response = await sendMainCommand(
+    new MainCommand({
+      command: {
+        case: "getProviderPlaybackDetails",
+        value: req ?? new GetProviderPlaybackDetailsRequest(),
+      },
+    })
+  );
+  if (response.response.case === "getProviderPlaybackDetails") {
+    return response.response.value;
+  }
+  return undefined;
+}
+
+/**
+ * Fetches song recommendations from one or all providers (requires ProviderAccess scope).
+ */
+export async function getProviderRecommendations(req?: GetProviderRecommendationsRequest): Promise<GetProviderRecommendationsResponse | undefined> {
+  const response = await sendMainCommand(
+    new MainCommand({
+      command: {
+        case: "getProviderRecommendations",
+        value: req ?? new GetProviderRecommendationsRequest(),
+      },
+    })
+  );
+  if (response.response.case === "getProviderRecommendations") {
+    return response.response.value;
+  }
+  return undefined;
+}
+
+/**
+ * Fetches lyrics for a song from one or all providers (requires ProviderAccess scope).
+ */
+export async function getProviderLyrics(req?: GetProviderLyricsRequest): Promise<GetProviderLyricsResponse | undefined> {
+  const response = await sendMainCommand(
+    new MainCommand({
+      command: {
+        case: "getProviderLyrics",
+        value: req ?? new GetProviderLyricsRequest(),
+      },
+    })
+  );
+  if (response.response.case === "getProviderLyrics") {
+    return response.response.value;
+  }
+  return undefined;
+}
+
+/**
+ * Fetches songs for an artist from a specific provider extension (requires ProviderAccess scope).
+ */
+export async function getProviderArtistSongs(req?: GetProviderArtistSongsRequest): Promise<GetProviderArtistSongsResponse | undefined> {
+  const response = await sendMainCommand(
+    new MainCommand({
+      command: {
+        case: "getProviderArtistSongs",
+        value: req ?? new GetProviderArtistSongsRequest(),
+      },
+    })
+  );
+  if (response.response.case === "getProviderArtistSongs") {
+    return response.response.value;
+  }
+  return undefined;
+}
+
+/**
+ * Fetches songs for an album from a specific provider extension (requires ProviderAccess scope).
+ */
+export async function getProviderAlbumSongs(req?: GetProviderAlbumSongsRequest): Promise<GetProviderAlbumSongsResponse | undefined> {
+  const response = await sendMainCommand(
+    new MainCommand({
+      command: {
+        case: "getProviderAlbumSongs",
+        value: req ?? new GetProviderAlbumSongsRequest(),
+      },
+    })
+  );
+  if (response.response.case === "getProviderAlbumSongs") {
+    return response.response.value;
+  }
+  return undefined;
+}
+
+/**
+ * Lists all accounts exposed by active extensions (requires AccountManagement scope).
+ */
+export async function listAllAccounts(req?: ListAllAccountsRequest): Promise<ListAllAccountsResponse | undefined> {
+  const response = await sendMainCommand(
+    new MainCommand({
+      command: {
+        case: "listAllAccounts",
+        value: req ?? new ListAllAccountsRequest(),
+      },
+    })
+  );
+  if (response.response.case === "listAllAccounts") {
+    return response.response.value;
+  }
+  return undefined;
+}
+
+/**
+ * Initiates account login for a provider extension (requires AccountManagement scope).
+ */
+export async function startAccountLogin(req?: StartAccountLoginRequest): Promise<StartAccountLoginResponse | undefined> {
+  const response = await sendMainCommand(
+    new MainCommand({
+      command: {
+        case: "startAccountLogin",
+        value: req ?? new StartAccountLoginRequest(),
+      },
+    })
+  );
+  if (response.response.case === "startAccountLogin") {
+    return response.response.value;
+  }
+  return undefined;
+}
+
+/**
+ * Logs out of an account for a provider extension (requires AccountManagement scope).
+ */
+export async function performAccountLogout(req?: PerformAccountLogoutRequest): Promise<PerformAccountLogoutResponse | undefined> {
+  const response = await sendMainCommand(
+    new MainCommand({
+      command: {
+        case: "performAccountLogout",
+        value: req ?? new PerformAccountLogoutRequest(),
+      },
+    })
+  );
+  if (response.response.case === "performAccountLogout") {
+    return response.response.value;
+  }
+  return undefined;
+}
+
+/**
+ * Submits an OAuth callback URL to the host OAuth manager (requires AccountManagement scope).
+ */
+export async function submitOauthCallback(req?: SubmitOauthCallbackRequest): Promise<SubmitOauthCallbackResponse | undefined> {
+  const response = await sendMainCommand(
+    new MainCommand({
+      command: {
+        case: "submitOauthCallback",
+        value: req ?? new SubmitOauthCallbackRequest(),
+      },
+    })
+  );
+  if (response.response.case === "submitOauthCallback") {
+    return response.response.value;
+  }
+  return undefined;
+}
+
+/**
+ * Lists non-internal built-in and extension settings (requires SettingsControls scope).
+ */
+export async function listSettings(req?: ListSettingsRequest): Promise<ListSettingsResponse | undefined> {
+  const response = await sendMainCommand(
+    new MainCommand({
+      command: {
+        case: "listSettings",
+        value: req ?? new ListSettingsRequest(),
+      },
+    })
+  );
+  if (response.response.case === "listSettings") {
+    return response.response.value;
+  }
+  return undefined;
+}
+
+/**
+ * Gets a single non-internal built-in or extension setting (requires SettingsControls scope).
+ */
+export async function getSetting(req?: GetSettingRequest): Promise<GetSettingResponse | undefined> {
+  const response = await sendMainCommand(
+    new MainCommand({
+      command: {
+        case: "getSetting",
+        value: req ?? new GetSettingRequest(),
+      },
+    })
+  );
+  if (response.response.case === "getSetting") {
+    return response.response.value;
+  }
+  return undefined;
+}
+
+/**
+ * Updates a non-internal built-in or extension setting (requires SettingsControls scope).
+ */
+export async function setSetting(req?: SetSettingRequest): Promise<SetSettingResponse | undefined> {
+  const response = await sendMainCommand(
+    new MainCommand({
+      command: {
+        case: "setSetting",
+        value: req ?? new SetSettingRequest(),
+      },
+    })
+  );
+  if (response.response.case === "setSetting") {
+    return response.response.value;
+  }
+  return undefined;
+}
+
+/**
+ * Resets a non-internal built-in or extension setting to its default (requires SettingsControls scope).
+ */
+export async function resetSetting(req?: ResetSettingRequest): Promise<ResetSettingResponse | undefined> {
+  const response = await sendMainCommand(
+    new MainCommand({
+      command: {
+        case: "resetSetting",
+        value: req ?? new ResetSettingRequest(),
+      },
+    })
+  );
+  if (response.response.case === "resetSetting") {
     return response.response.value;
   }
   return undefined;

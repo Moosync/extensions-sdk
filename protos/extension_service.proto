@@ -211,6 +211,123 @@ service ExtensionHostService {
 
   // Reports whether the host device currently has network connectivity.
   rpc GetNetworkStatus(GetNetworkStatusRequest) returns (GetNetworkStatusResponse);
+
+  // Starts or resumes playback (requires PlayerControls scope).
+  rpc Play(PlayRequest) returns (PlayResponse);
+
+  // Pauses playback (requires PlayerControls scope).
+  rpc Pause(PauseRequest) returns (PauseResponse);
+
+  // Toggles playback between playing and paused (requires PlayerControls scope).
+  rpc PlayPause(PlayPauseRequest) returns (PlayPauseResponse);
+
+  // Stops playback (requires PlayerControls scope).
+  rpc Stop(StopRequest) returns (StopResponse);
+
+  // Advances to the next song in the queue (requires PlayerControls scope).
+  rpc NextSong(NextSongRequest) returns (NextSongResponse);
+
+  // Moves to the previous song in the queue (requires PlayerControls scope).
+  rpc PrevSong(PrevSongRequest) returns (PrevSongResponse);
+
+  // Seeks playback to the specified position in seconds (requires PlayerControls scope).
+  rpc Seek(SeekRequest) returns (SeekResponse);
+
+  // Sets playback volume from 0 to 100 (requires PlayerControls scope).
+  rpc SetVolume(SetVolumeRequest) returns (SetVolumeResponse);
+
+  // Gets the current repeat mode (requires PlayerControls scope).
+  rpc GetRepeatMode(GetRepeatModeRequest) returns (GetRepeatModeResponse);
+
+  // Sets the current repeat mode (requires PlayerControls scope).
+  rpc SetRepeat(SetRepeatRequest) returns (SetRepeatResponse);
+
+  // Shuffles the current playback queue (requires PlayerControls scope).
+  rpc ShuffleQueue(ShuffleQueueRequest) returns (ShuffleQueueResponse);
+
+  // Plays the supplied songs immediately, optionally clearing the queue (requires PlayerControls scope).
+  rpc PlaySong(PlaySongRequest) returns (PlaySongResponse);
+
+  // Appends songs to the end of the playback queue (requires PlayerControls scope).
+  rpc AddToQueue(AddToQueueRequest) returns (AddToQueueResponse);
+
+  // Inserts songs to play immediately after the current track (requires PlayerControls scope).
+  rpc AddToQueueNext(AddToQueueNextRequest) returns (AddToQueueNextResponse);
+
+  // Removes the item at the given queue index (requires PlayerControls scope).
+  rpc RemoveFromQueue(RemoveFromQueueRequest) returns (RemoveFromQueueResponse);
+
+  // Moves a queue item from one index to another (requires PlayerControls scope).
+  rpc MoveQueueItem(MoveQueueItemRequest) returns (MoveQueueItemResponse);
+
+  // Clears all items from the playback queue (requires PlayerControls scope).
+  rpc ClearQueue(ClearQueueRequest) returns (ClearQueueResponse);
+
+  // Starts playing the item at the specified queue index (requires PlayerControls scope).
+  rpc PlayQueueIndex(PlayQueueIndexRequest) returns (PlayQueueIndexResponse);
+
+  // Deletes a playlist from the host database (requires LibraryControls scope).
+  rpc DeletePlaylist(DeletePlaylistRequest) returns (DeletePlaylistResponse);
+
+  // Renames an existing playlist in the host database (requires LibraryControls scope).
+  rpc RenamePlaylist(RenamePlaylistRequest) returns (RenamePlaylistResponse);
+
+  // Removes songs from a playlist in the host database (requires LibraryControls scope).
+  rpc RemoveFromPlaylist(RemoveFromPlaylistRequest) returns (RemoveFromPlaylistResponse);
+
+  // Triggers a local library scan (requires LibraryControls scope).
+  rpc TriggerScan(TriggerScanRequest) returns (TriggerScanResponse);
+
+  // Lists active extensions and their provider status (requires ProviderAccess scope).
+  rpc ListProviders(ListProvidersRequest) returns (ListProvidersResponse);
+
+  // Searches across active search providers (requires ProviderAccess scope).
+  rpc SearchProviders(SearchProvidersRequest) returns (SearchProvidersResponse);
+
+  // Fetches playlists from a specific provider extension (requires ProviderAccess scope).
+  rpc GetProviderPlaylists(GetProviderPlaylistsRequest) returns (GetProviderPlaylistsResponse);
+
+  // Fetches playlist tracks from a specific provider extension (requires ProviderAccess scope).
+  rpc GetProviderPlaylistContent(GetProviderPlaylistContentRequest) returns (GetProviderPlaylistContentResponse);
+
+  // Fetches playback details for a song from a provider extension (requires ProviderAccess scope).
+  rpc GetProviderPlaybackDetails(GetProviderPlaybackDetailsRequest) returns (GetProviderPlaybackDetailsResponse);
+
+  // Fetches song recommendations from one or all providers (requires ProviderAccess scope).
+  rpc GetProviderRecommendations(GetProviderRecommendationsRequest) returns (GetProviderRecommendationsResponse);
+
+  // Fetches lyrics for a song from one or all providers (requires ProviderAccess scope).
+  rpc GetProviderLyrics(GetProviderLyricsRequest) returns (GetProviderLyricsResponse);
+
+  // Fetches songs for an artist from a specific provider extension (requires ProviderAccess scope).
+  rpc GetProviderArtistSongs(GetProviderArtistSongsRequest) returns (GetProviderArtistSongsResponse);
+
+  // Fetches songs for an album from a specific provider extension (requires ProviderAccess scope).
+  rpc GetProviderAlbumSongs(GetProviderAlbumSongsRequest) returns (GetProviderAlbumSongsResponse);
+
+  // Lists all accounts exposed by active extensions (requires AccountManagement scope).
+  rpc ListAllAccounts(ListAllAccountsRequest) returns (ListAllAccountsResponse);
+
+  // Initiates account login for a provider extension (requires AccountManagement scope).
+  rpc StartAccountLogin(StartAccountLoginRequest) returns (StartAccountLoginResponse);
+
+  // Logs out of an account for a provider extension (requires AccountManagement scope).
+  rpc PerformAccountLogout(PerformAccountLogoutRequest) returns (PerformAccountLogoutResponse);
+
+  // Submits an OAuth callback URL to the host OAuth manager (requires AccountManagement scope).
+  rpc SubmitOauthCallback(SubmitOauthCallbackRequest) returns (SubmitOauthCallbackResponse);
+
+  // Lists non-internal built-in and extension settings (requires SettingsControls scope).
+  rpc ListSettings(ListSettingsRequest) returns (ListSettingsResponse);
+
+  // Gets a single non-internal built-in or extension setting (requires SettingsControls scope).
+  rpc GetSetting(GetSettingRequest) returns (GetSettingResponse);
+
+  // Updates a non-internal built-in or extension setting (requires SettingsControls scope).
+  rpc SetSetting(SetSettingRequest) returns (SetSettingResponse);
+
+  // Resets a non-internal built-in or extension setting to its default (requires SettingsControls scope).
+  rpc ResetSetting(ResetSettingRequest) returns (ResetSettingResponse);
 }
 
 service ProviderService {
@@ -298,6 +415,11 @@ service PlayerEventsService {
 
   // Notified when the currently playing track changes.
   rpc SongChanged(SongChangedRequest) returns (SongChangedResponse) {
+    option (moosync.types.is_event_notification) = true;
+  }
+
+  // Notified when the player repeat mode changes.
+  rpc RepeatModeChanged(RepeatModeChangedRequest) returns (RepeatModeChangedResponse) {
     option (moosync.types.is_event_notification) = true;
   }
 }

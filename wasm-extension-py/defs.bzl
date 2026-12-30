@@ -246,6 +246,7 @@ def py_extension(
             name = variant_name + "_pyi",
             deps = [
                 Label("//protos:extensions_py_proto"),
+                Label("//protos:player_py_proto"),
                 Label("//protos:preferences_py_proto"),
                 Label("//protos:songs_py_proto"),
                 Label("//protos:themes_py_proto"),

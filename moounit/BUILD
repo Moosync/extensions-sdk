@@ -35,6 +35,7 @@ py_library(
         requirement("websocket-client"),
         "//protos:extensions_py_proto",
         "//protos:moosync_python_root",
+        "//protos:player_py_proto",
         "//protos:songs_py_proto",
         "//protos:ui_py_proto",
         "@com_google_protobuf//:protobuf_python",
@@ -58,6 +59,7 @@ expose_pyi(
     visibility = ["//visibility:public"],
     deps = [
         "//protos:extensions_py_proto",
+        "//protos:player_py_proto",
         "//protos:songs_py_proto",
         "//protos:themes_py_proto",
         "//protos:ui_py_proto",

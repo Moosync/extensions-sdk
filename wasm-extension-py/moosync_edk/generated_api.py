@@ -6,6 +6,7 @@ from core.types.protos import extensions_pb2
 from . import send_main_command
 
 class Provider(ABC):
+    """Abstract base class for ProviderService callbacks dispatched by the host."""
     def get_remote_url(self, req: extensions_pb2.GetRemoteUrlRequest) -> extensions_pb2.GetRemoteUrlResponse:
         """Resolves playback streaming URL or resource location for a remote track."""
         raise NotImplementedError("get_remote_url not implemented")
@@ -47,6 +48,7 @@ class Provider(ABC):
         raise NotImplementedError("custom_request not implemented")
 
 class Accounts(ABC):
+    """Abstract base class for AccountsService callbacks dispatched by the host."""
     def perform_account_login(self, req: extensions_pb2.PerformAccountLoginRequest) -> extensions_pb2.PerformAccountLoginResponse:
         """Initiates user login or credentials prompt for extension account."""
         raise NotImplementedError("perform_account_login not implemented")
@@ -55,6 +57,7 @@ class Accounts(ABC):
         raise NotImplementedError("oauth_callback not implemented")
 
 class ContextMenu(ABC):
+    """Abstract base class for ContextMenuService callbacks dispatched by the host."""
     def requested_song_context_menu(self, req: extensions_pb2.RequestedSongContextMenuRequest) -> extensions_pb2.RequestedSongContextMenuResponse:
         """Provides custom contextual menu items for a selected song."""
         raise NotImplementedError("requested_song_context_menu not implemented")
@@ -66,6 +69,7 @@ class ContextMenu(ABC):
         raise NotImplementedError("context_menu_action not implemented")
 
 class PlayerEvents(ABC):
+    """Abstract base class for PlayerEventsService callbacks dispatched by the host."""
     def song_queue_changed(self, req: extensions_pb2.SongQueueChangedRequest) -> None:
         """Notified when the playback queue order or track list changes."""
         pass
@@ -81,8 +85,12 @@ class PlayerEvents(ABC):
     def song_changed(self, req: extensions_pb2.SongChangedRequest) -> None:
         """Notified when the currently playing track changes."""
         pass
+    def repeat_mode_changed(self, req: extensions_pb2.RepeatModeChangedRequest) -> None:
+        """Notified when the player repeat mode changes."""
+        pass
 
 class DatabaseEvents(ABC):
+    """Abstract base class for DatabaseEventsService callbacks dispatched by the host."""
     def song_added(self, req: extensions_pb2.SongAddedRequest) -> None:
         """Notified when a new song is added to the host database."""
         pass
@@ -97,11 +105,13 @@ class DatabaseEvents(ABC):
         pass
 
 class PreferenceEvents(ABC):
+    """Abstract base class for PreferenceEventsService callbacks dispatched by the host."""
     def preference_changed(self, req: extensions_pb2.PreferenceChangedRequest) -> None:
         """Notified when an extension preference value is modified by user."""
         pass
 
 class PlayerProvider(ABC):
+    """Abstract base class for PlayerProviderService callbacks dispatched by the host."""
     def can_play(self, req: extensions_pb2.CanPlayRequest) -> extensions_pb2.CanPlayResponse:
         """Determines whether this player provider is capable of playing the given track."""
         raise NotImplementedError("can_play not implemented")
@@ -741,6 +751,513 @@ def get_network_status(req: extensions_pb2.GetNetworkStatusRequest | None = None
     if which == "get_network_status":
         return getattr(res, "get_network_status")
     raise RuntimeError(f"Unexpected response variant: {which}")
+def play(req: extensions_pb2.PlayRequest | None = None) -> extensions_pb2.PlayResponse:
+    """Starts or resumes playback (requires PlayerControls scope)."""
+    if req is None:
+        req = extensions_pb2.PlayRequest()
+    cmd = extensions_pb2.MainCommand()
+    getattr(cmd, "play").CopyFrom(req)
+    res = send_main_command(cmd)
+    which = res.WhichOneof("response")
+    if which == "error":
+        raise RuntimeError(f"Host error: {res.error.message}")
+    if which == "play":
+        return getattr(res, "play")
+    raise RuntimeError(f"Unexpected response variant: {which}")
+def pause(req: extensions_pb2.PauseRequest | None = None) -> extensions_pb2.PauseResponse:
+    """Pauses playback (requires PlayerControls scope)."""
+    if req is None:
+        req = extensions_pb2.PauseRequest()
+    cmd = extensions_pb2.MainCommand()
+    getattr(cmd, "pause").CopyFrom(req)
+    res = send_main_command(cmd)
+    which = res.WhichOneof("response")
+    if which == "error":
+        raise RuntimeError(f"Host error: {res.error.message}")
+    if which == "pause":
+        return getattr(res, "pause")
+    raise RuntimeError(f"Unexpected response variant: {which}")
+def play_pause(req: extensions_pb2.PlayPauseRequest | None = None) -> extensions_pb2.PlayPauseResponse:
+    """Toggles playback between playing and paused (requires PlayerControls scope)."""
+    if req is None:
+        req = extensions_pb2.PlayPauseRequest()
+    cmd = extensions_pb2.MainCommand()
+    getattr(cmd, "play_pause").CopyFrom(req)
+    res = send_main_command(cmd)
+    which = res.WhichOneof("response")
+    if which == "error":
+        raise RuntimeError(f"Host error: {res.error.message}")
+    if which == "play_pause":
+        return getattr(res, "play_pause")
+    raise RuntimeError(f"Unexpected response variant: {which}")
+def stop(req: extensions_pb2.StopRequest | None = None) -> extensions_pb2.StopResponse:
+    """Stops playback (requires PlayerControls scope)."""
+    if req is None:
+        req = extensions_pb2.StopRequest()
+    cmd = extensions_pb2.MainCommand()
+    getattr(cmd, "stop").CopyFrom(req)
+    res = send_main_command(cmd)
+    which = res.WhichOneof("response")
+    if which == "error":
+        raise RuntimeError(f"Host error: {res.error.message}")
+    if which == "stop":
+        return getattr(res, "stop")
+    raise RuntimeError(f"Unexpected response variant: {which}")
+def next_song(req: extensions_pb2.NextSongRequest | None = None) -> extensions_pb2.NextSongResponse:
+    """Advances to the next song in the queue (requires PlayerControls scope)."""
+    if req is None:
+        req = extensions_pb2.NextSongRequest()
+    cmd = extensions_pb2.MainCommand()
+    getattr(cmd, "next_song").CopyFrom(req)
+    res = send_main_command(cmd)
+    which = res.WhichOneof("response")
+    if which == "error":
+        raise RuntimeError(f"Host error: {res.error.message}")
+    if which == "next_song":
+        return getattr(res, "next_song")
+    raise RuntimeError(f"Unexpected response variant: {which}")
+def prev_song(req: extensions_pb2.PrevSongRequest | None = None) -> extensions_pb2.PrevSongResponse:
+    """Moves to the previous song in the queue (requires PlayerControls scope)."""
+    if req is None:
+        req = extensions_pb2.PrevSongRequest()
+    cmd = extensions_pb2.MainCommand()
+    getattr(cmd, "prev_song").CopyFrom(req)
+    res = send_main_command(cmd)
+    which = res.WhichOneof("response")
+    if which == "error":
+        raise RuntimeError(f"Host error: {res.error.message}")
+    if which == "prev_song":
+        return getattr(res, "prev_song")
+    raise RuntimeError(f"Unexpected response variant: {which}")
+def seek(req: extensions_pb2.SeekRequest | None = None) -> extensions_pb2.SeekResponse:
+    """Seeks playback to the specified position in seconds (requires PlayerControls scope)."""
+    if req is None:
+        req = extensions_pb2.SeekRequest()
+    cmd = extensions_pb2.MainCommand()
+    getattr(cmd, "seek").CopyFrom(req)
+    res = send_main_command(cmd)
+    which = res.WhichOneof("response")
+    if which == "error":
+        raise RuntimeError(f"Host error: {res.error.message}")
+    if which == "seek":
+        return getattr(res, "seek")
+    raise RuntimeError(f"Unexpected response variant: {which}")
+def set_volume(req: extensions_pb2.SetVolumeRequest | None = None) -> extensions_pb2.SetVolumeResponse:
+    """Sets playback volume from 0 to 100 (requires PlayerControls scope)."""
+    if req is None:
+        req = extensions_pb2.SetVolumeRequest()
+    cmd = extensions_pb2.MainCommand()
+    getattr(cmd, "set_volume").CopyFrom(req)
+    res = send_main_command(cmd)
+    which = res.WhichOneof("response")
+    if which == "error":
+        raise RuntimeError(f"Host error: {res.error.message}")
+    if which == "set_volume":
+        return getattr(res, "set_volume")
+    raise RuntimeError(f"Unexpected response variant: {which}")
+def get_repeat_mode(req: extensions_pb2.GetRepeatModeRequest | None = None) -> extensions_pb2.GetRepeatModeResponse:
+    """Gets the current repeat mode (requires PlayerControls scope)."""
+    if req is None:
+        req = extensions_pb2.GetRepeatModeRequest()
+    cmd = extensions_pb2.MainCommand()
+    getattr(cmd, "get_repeat_mode").CopyFrom(req)
+    res = send_main_command(cmd)
+    which = res.WhichOneof("response")
+    if which == "error":
+        raise RuntimeError(f"Host error: {res.error.message}")
+    if which == "get_repeat_mode":
+        return getattr(res, "get_repeat_mode")
+    raise RuntimeError(f"Unexpected response variant: {which}")
+def set_repeat(req: extensions_pb2.SetRepeatRequest | None = None) -> extensions_pb2.SetRepeatResponse:
+    """Sets the current repeat mode (requires PlayerControls scope)."""
+    if req is None:
+        req = extensions_pb2.SetRepeatRequest()
+    cmd = extensions_pb2.MainCommand()
+    getattr(cmd, "set_repeat").CopyFrom(req)
+    res = send_main_command(cmd)
+    which = res.WhichOneof("response")
+    if which == "error":
+        raise RuntimeError(f"Host error: {res.error.message}")
+    if which == "set_repeat":
+        return getattr(res, "set_repeat")
+    raise RuntimeError(f"Unexpected response variant: {which}")
+def shuffle_queue(req: extensions_pb2.ShuffleQueueRequest | None = None) -> extensions_pb2.ShuffleQueueResponse:
+    """Shuffles the current playback queue (requires PlayerControls scope)."""
+    if req is None:
+        req = extensions_pb2.ShuffleQueueRequest()
+    cmd = extensions_pb2.MainCommand()
+    getattr(cmd, "shuffle_queue").CopyFrom(req)
+    res = send_main_command(cmd)
+    which = res.WhichOneof("response")
+    if which == "error":
+        raise RuntimeError(f"Host error: {res.error.message}")
+    if which == "shuffle_queue":
+        return getattr(res, "shuffle_queue")
+    raise RuntimeError(f"Unexpected response variant: {which}")
+def play_song(req: extensions_pb2.PlaySongRequest | None = None) -> extensions_pb2.PlaySongResponse:
+    """Plays the supplied songs immediately, optionally clearing the queue (requires PlayerControls scope)."""
+    if req is None:
+        req = extensions_pb2.PlaySongRequest()
+    cmd = extensions_pb2.MainCommand()
+    getattr(cmd, "play_song").CopyFrom(req)
+    res = send_main_command(cmd)
+    which = res.WhichOneof("response")
+    if which == "error":
+        raise RuntimeError(f"Host error: {res.error.message}")
+    if which == "play_song":
+        return getattr(res, "play_song")
+    raise RuntimeError(f"Unexpected response variant: {which}")
+def add_to_queue(req: extensions_pb2.AddToQueueRequest | None = None) -> extensions_pb2.AddToQueueResponse:
+    """Appends songs to the end of the playback queue (requires PlayerControls scope)."""
+    if req is None:
+        req = extensions_pb2.AddToQueueRequest()
+    cmd = extensions_pb2.MainCommand()
+    getattr(cmd, "add_to_queue").CopyFrom(req)
+    res = send_main_command(cmd)
+    which = res.WhichOneof("response")
+    if which == "error":
+        raise RuntimeError(f"Host error: {res.error.message}")
+    if which == "add_to_queue":
+        return getattr(res, "add_to_queue")
+    raise RuntimeError(f"Unexpected response variant: {which}")
+def add_to_queue_next(req: extensions_pb2.AddToQueueNextRequest | None = None) -> extensions_pb2.AddToQueueNextResponse:
+    """Inserts songs to play immediately after the current track (requires PlayerControls scope)."""
+    if req is None:
+        req = extensions_pb2.AddToQueueNextRequest()
+    cmd = extensions_pb2.MainCommand()
+    getattr(cmd, "add_to_queue_next").CopyFrom(req)
+    res = send_main_command(cmd)
+    which = res.WhichOneof("response")
+    if which == "error":
+        raise RuntimeError(f"Host error: {res.error.message}")
+    if which == "add_to_queue_next":
+        return getattr(res, "add_to_queue_next")
+    raise RuntimeError(f"Unexpected response variant: {which}")
+def remove_from_queue(req: extensions_pb2.RemoveFromQueueRequest | None = None) -> extensions_pb2.RemoveFromQueueResponse:
+    """Removes the item at the given queue index (requires PlayerControls scope)."""
+    if req is None:
+        req = extensions_pb2.RemoveFromQueueRequest()
+    cmd = extensions_pb2.MainCommand()
+    getattr(cmd, "remove_from_queue").CopyFrom(req)
+    res = send_main_command(cmd)
+    which = res.WhichOneof("response")
+    if which == "error":
+        raise RuntimeError(f"Host error: {res.error.message}")
+    if which == "remove_from_queue":
+        return getattr(res, "remove_from_queue")
+    raise RuntimeError(f"Unexpected response variant: {which}")
+def move_queue_item(req: extensions_pb2.MoveQueueItemRequest | None = None) -> extensions_pb2.MoveQueueItemResponse:
+    """Moves a queue item from one index to another (requires PlayerControls scope)."""
+    if req is None:
+        req = extensions_pb2.MoveQueueItemRequest()
+    cmd = extensions_pb2.MainCommand()
+    getattr(cmd, "move_queue_item").CopyFrom(req)
+    res = send_main_command(cmd)
+    which = res.WhichOneof("response")
+    if which == "error":
+        raise RuntimeError(f"Host error: {res.error.message}")
+    if which == "move_queue_item":
+        return getattr(res, "move_queue_item")
+    raise RuntimeError(f"Unexpected response variant: {which}")
+def clear_queue(req: extensions_pb2.ClearQueueRequest | None = None) -> extensions_pb2.ClearQueueResponse:
+    """Clears all items from the playback queue (requires PlayerControls scope)."""
+    if req is None:
+        req = extensions_pb2.ClearQueueRequest()
+    cmd = extensions_pb2.MainCommand()
+    getattr(cmd, "clear_queue").CopyFrom(req)
+    res = send_main_command(cmd)
+    which = res.WhichOneof("response")
+    if which == "error":
+        raise RuntimeError(f"Host error: {res.error.message}")
+    if which == "clear_queue":
+        return getattr(res, "clear_queue")
+    raise RuntimeError(f"Unexpected response variant: {which}")
+def play_queue_index(req: extensions_pb2.PlayQueueIndexRequest | None = None) -> extensions_pb2.PlayQueueIndexResponse:
+    """Starts playing the item at the specified queue index (requires PlayerControls scope)."""
+    if req is None:
+        req = extensions_pb2.PlayQueueIndexRequest()
+    cmd = extensions_pb2.MainCommand()
+    getattr(cmd, "play_queue_index").CopyFrom(req)
+    res = send_main_command(cmd)
+    which = res.WhichOneof("response")
+    if which == "error":
+        raise RuntimeError(f"Host error: {res.error.message}")
+    if which == "play_queue_index":
+        return getattr(res, "play_queue_index")
+    raise RuntimeError(f"Unexpected response variant: {which}")
+def delete_playlist(req: extensions_pb2.DeletePlaylistRequest | None = None) -> extensions_pb2.DeletePlaylistResponse:
+    """Deletes a playlist from the host database (requires LibraryControls scope)."""
+    if req is None:
+        req = extensions_pb2.DeletePlaylistRequest()
+    cmd = extensions_pb2.MainCommand()
+    getattr(cmd, "delete_playlist").CopyFrom(req)
+    res = send_main_command(cmd)
+    which = res.WhichOneof("response")
+    if which == "error":
+        raise RuntimeError(f"Host error: {res.error.message}")
+    if which == "delete_playlist":
+        return getattr(res, "delete_playlist")
+    raise RuntimeError(f"Unexpected response variant: {which}")
+def rename_playlist(req: extensions_pb2.RenamePlaylistRequest | None = None) -> extensions_pb2.RenamePlaylistResponse:
+    """Renames an existing playlist in the host database (requires LibraryControls scope)."""
+    if req is None:
+        req = extensions_pb2.RenamePlaylistRequest()
+    cmd = extensions_pb2.MainCommand()
+    getattr(cmd, "rename_playlist").CopyFrom(req)
+    res = send_main_command(cmd)
+    which = res.WhichOneof("response")
+    if which == "error":
+        raise RuntimeError(f"Host error: {res.error.message}")
+    if which == "rename_playlist":
+        return getattr(res, "rename_playlist")
+    raise RuntimeError(f"Unexpected response variant: {which}")
+def remove_from_playlist(req: extensions_pb2.RemoveFromPlaylistRequest | None = None) -> extensions_pb2.RemoveFromPlaylistResponse:
+    """Removes songs from a playlist in the host database (requires LibraryControls scope)."""
+    if req is None:
+        req = extensions_pb2.RemoveFromPlaylistRequest()
+    cmd = extensions_pb2.MainCommand()
+    getattr(cmd, "remove_from_playlist").CopyFrom(req)
+    res = send_main_command(cmd)
+    which = res.WhichOneof("response")
+    if which == "error":
+        raise RuntimeError(f"Host error: {res.error.message}")
+    if which == "remove_from_playlist":
+        return getattr(res, "remove_from_playlist")
+    raise RuntimeError(f"Unexpected response variant: {which}")
+def trigger_scan(req: extensions_pb2.TriggerScanRequest | None = None) -> extensions_pb2.TriggerScanResponse:
+    """Triggers a local library scan (requires LibraryControls scope)."""
+    if req is None:
+        req = extensions_pb2.TriggerScanRequest()
+    cmd = extensions_pb2.MainCommand()
+    getattr(cmd, "trigger_scan").CopyFrom(req)
+    res = send_main_command(cmd)
+    which = res.WhichOneof("response")
+    if which == "error":
+        raise RuntimeError(f"Host error: {res.error.message}")
+    if which == "trigger_scan":
+        return getattr(res, "trigger_scan")
+    raise RuntimeError(f"Unexpected response variant: {which}")
+def list_providers(req: extensions_pb2.ListProvidersRequest | None = None) -> extensions_pb2.ListProvidersResponse:
+    """Lists active extensions and their provider status (requires ProviderAccess scope)."""
+    if req is None:
+        req = extensions_pb2.ListProvidersRequest()
+    cmd = extensions_pb2.MainCommand()
+    getattr(cmd, "list_providers").CopyFrom(req)
+    res = send_main_command(cmd)
+    which = res.WhichOneof("response")
+    if which == "error":
+        raise RuntimeError(f"Host error: {res.error.message}")
+    if which == "list_providers":
+        return getattr(res, "list_providers")
+    raise RuntimeError(f"Unexpected response variant: {which}")
+def search_providers(req: extensions_pb2.SearchProvidersRequest | None = None) -> extensions_pb2.SearchProvidersResponse:
+    """Searches across active search providers (requires ProviderAccess scope)."""
+    if req is None:
+        req = extensions_pb2.SearchProvidersRequest()
+    cmd = extensions_pb2.MainCommand()
+    getattr(cmd, "search_providers").CopyFrom(req)
+    res = send_main_command(cmd)
+    which = res.WhichOneof("response")
+    if which == "error":
+        raise RuntimeError(f"Host error: {res.error.message}")
+    if which == "search_providers":
+        return getattr(res, "search_providers")
+    raise RuntimeError(f"Unexpected response variant: {which}")
+def get_provider_playlists(req: extensions_pb2.GetProviderPlaylistsRequest | None = None) -> extensions_pb2.GetProviderPlaylistsResponse:
+    """Fetches playlists from a specific provider extension (requires ProviderAccess scope)."""
+    if req is None:
+        req = extensions_pb2.GetProviderPlaylistsRequest()
+    cmd = extensions_pb2.MainCommand()
+    getattr(cmd, "get_provider_playlists").CopyFrom(req)
+    res = send_main_command(cmd)
+    which = res.WhichOneof("response")
+    if which == "error":
+        raise RuntimeError(f"Host error: {res.error.message}")
+    if which == "get_provider_playlists":
+        return getattr(res, "get_provider_playlists")
+    raise RuntimeError(f"Unexpected response variant: {which}")
+def get_provider_playlist_content(req: extensions_pb2.GetProviderPlaylistContentRequest | None = None) -> extensions_pb2.GetProviderPlaylistContentResponse:
+    """Fetches playlist tracks from a specific provider extension (requires ProviderAccess scope)."""
+    if req is None:
+        req = extensions_pb2.GetProviderPlaylistContentRequest()
+    cmd = extensions_pb2.MainCommand()
+    getattr(cmd, "get_provider_playlist_content").CopyFrom(req)
+    res = send_main_command(cmd)
+    which = res.WhichOneof("response")
+    if which == "error":
+        raise RuntimeError(f"Host error: {res.error.message}")
+    if which == "get_provider_playlist_content":
+        return getattr(res, "get_provider_playlist_content")
+    raise RuntimeError(f"Unexpected response variant: {which}")
+def get_provider_playback_details(req: extensions_pb2.GetProviderPlaybackDetailsRequest | None = None) -> extensions_pb2.GetProviderPlaybackDetailsResponse:
+    """Fetches playback details for a song from a provider extension (requires ProviderAccess scope)."""
+    if req is None:
+        req = extensions_pb2.GetProviderPlaybackDetailsRequest()
+    cmd = extensions_pb2.MainCommand()
+    getattr(cmd, "get_provider_playback_details").CopyFrom(req)
+    res = send_main_command(cmd)
+    which = res.WhichOneof("response")
+    if which == "error":
+        raise RuntimeError(f"Host error: {res.error.message}")
+    if which == "get_provider_playback_details":
+        return getattr(res, "get_provider_playback_details")
+    raise RuntimeError(f"Unexpected response variant: {which}")
+def get_provider_recommendations(req: extensions_pb2.GetProviderRecommendationsRequest | None = None) -> extensions_pb2.GetProviderRecommendationsResponse:
+    """Fetches song recommendations from one or all providers (requires ProviderAccess scope)."""
+    if req is None:
+        req = extensions_pb2.GetProviderRecommendationsRequest()
+    cmd = extensions_pb2.MainCommand()
+    getattr(cmd, "get_provider_recommendations").CopyFrom(req)
+    res = send_main_command(cmd)
+    which = res.WhichOneof("response")
+    if which == "error":
+        raise RuntimeError(f"Host error: {res.error.message}")
+    if which == "get_provider_recommendations":
+        return getattr(res, "get_provider_recommendations")
+    raise RuntimeError(f"Unexpected response variant: {which}")
+def get_provider_lyrics(req: extensions_pb2.GetProviderLyricsRequest | None = None) -> extensions_pb2.GetProviderLyricsResponse:
+    """Fetches lyrics for a song from one or all providers (requires ProviderAccess scope)."""
+    if req is None:
+        req = extensions_pb2.GetProviderLyricsRequest()
+    cmd = extensions_pb2.MainCommand()
+    getattr(cmd, "get_provider_lyrics").CopyFrom(req)
+    res = send_main_command(cmd)
+    which = res.WhichOneof("response")
+    if which == "error":
+        raise RuntimeError(f"Host error: {res.error.message}")
+    if which == "get_provider_lyrics":
+        return getattr(res, "get_provider_lyrics")
+    raise RuntimeError(f"Unexpected response variant: {which}")
+def get_provider_artist_songs(req: extensions_pb2.GetProviderArtistSongsRequest | None = None) -> extensions_pb2.GetProviderArtistSongsResponse:
+    """Fetches songs for an artist from a specific provider extension (requires ProviderAccess scope)."""
+    if req is None:
+        req = extensions_pb2.GetProviderArtistSongsRequest()
+    cmd = extensions_pb2.MainCommand()
+    getattr(cmd, "get_provider_artist_songs").CopyFrom(req)
+    res = send_main_command(cmd)
+    which = res.WhichOneof("response")
+    if which == "error":
+        raise RuntimeError(f"Host error: {res.error.message}")
+    if which == "get_provider_artist_songs":
+        return getattr(res, "get_provider_artist_songs")
+    raise RuntimeError(f"Unexpected response variant: {which}")
+def get_provider_album_songs(req: extensions_pb2.GetProviderAlbumSongsRequest | None = None) -> extensions_pb2.GetProviderAlbumSongsResponse:
+    """Fetches songs for an album from a specific provider extension (requires ProviderAccess scope)."""
+    if req is None:
+        req = extensions_pb2.GetProviderAlbumSongsRequest()
+    cmd = extensions_pb2.MainCommand()
+    getattr(cmd, "get_provider_album_songs").CopyFrom(req)
+    res = send_main_command(cmd)
+    which = res.WhichOneof("response")
+    if which == "error":
+        raise RuntimeError(f"Host error: {res.error.message}")
+    if which == "get_provider_album_songs":
+        return getattr(res, "get_provider_album_songs")
+    raise RuntimeError(f"Unexpected response variant: {which}")
+def list_all_accounts(req: extensions_pb2.ListAllAccountsRequest | None = None) -> extensions_pb2.ListAllAccountsResponse:
+    """Lists all accounts exposed by active extensions (requires AccountManagement scope)."""
+    if req is None:
+        req = extensions_pb2.ListAllAccountsRequest()
+    cmd = extensions_pb2.MainCommand()
+    getattr(cmd, "list_all_accounts").CopyFrom(req)
+    res = send_main_command(cmd)
+    which = res.WhichOneof("response")
+    if which == "error":
+        raise RuntimeError(f"Host error: {res.error.message}")
+    if which == "list_all_accounts":
+        return getattr(res, "list_all_accounts")
+    raise RuntimeError(f"Unexpected response variant: {which}")
+def start_account_login(req: extensions_pb2.StartAccountLoginRequest | None = None) -> extensions_pb2.StartAccountLoginResponse:
+    """Initiates account login for a provider extension (requires AccountManagement scope)."""
+    if req is None:
+        req = extensions_pb2.StartAccountLoginRequest()
+    cmd = extensions_pb2.MainCommand()
+    getattr(cmd, "start_account_login").CopyFrom(req)
+    res = send_main_command(cmd)
+    which = res.WhichOneof("response")
+    if which == "error":
+        raise RuntimeError(f"Host error: {res.error.message}")
+    if which == "start_account_login":
+        return getattr(res, "start_account_login")
+    raise RuntimeError(f"Unexpected response variant: {which}")
+def perform_account_logout(req: extensions_pb2.PerformAccountLogoutRequest | None = None) -> extensions_pb2.PerformAccountLogoutResponse:
+    """Logs out of an account for a provider extension (requires AccountManagement scope)."""
+    if req is None:
+        req = extensions_pb2.PerformAccountLogoutRequest()
+    cmd = extensions_pb2.MainCommand()
+    getattr(cmd, "perform_account_logout").CopyFrom(req)
+    res = send_main_command(cmd)
+    which = res.WhichOneof("response")
+    if which == "error":
+        raise RuntimeError(f"Host error: {res.error.message}")
+    if which == "perform_account_logout":
+        return getattr(res, "perform_account_logout")
+    raise RuntimeError(f"Unexpected response variant: {which}")
+def submit_oauth_callback(req: extensions_pb2.SubmitOauthCallbackRequest | None = None) -> extensions_pb2.SubmitOauthCallbackResponse:
+    """Submits an OAuth callback URL to the host OAuth manager (requires AccountManagement scope)."""
+    if req is None:
+        req = extensions_pb2.SubmitOauthCallbackRequest()
+    cmd = extensions_pb2.MainCommand()
+    getattr(cmd, "submit_oauth_callback").CopyFrom(req)
+    res = send_main_command(cmd)
+    which = res.WhichOneof("response")
+    if which == "error":
+        raise RuntimeError(f"Host error: {res.error.message}")
+    if which == "submit_oauth_callback":
+        return getattr(res, "submit_oauth_callback")
+    raise RuntimeError(f"Unexpected response variant: {which}")
+def list_settings(req: extensions_pb2.ListSettingsRequest | None = None) -> extensions_pb2.ListSettingsResponse:
+    """Lists non-internal built-in and extension settings (requires SettingsControls scope)."""
+    if req is None:
+        req = extensions_pb2.ListSettingsRequest()
+    cmd = extensions_pb2.MainCommand()
+    getattr(cmd, "list_settings").CopyFrom(req)
+    res = send_main_command(cmd)
+    which = res.WhichOneof("response")
+    if which == "error":
+        raise RuntimeError(f"Host error: {res.error.message}")
+    if which == "list_settings":
+        return getattr(res, "list_settings")
+    raise RuntimeError(f"Unexpected response variant: {which}")
+def get_setting(req: extensions_pb2.GetSettingRequest | None = None) -> extensions_pb2.GetSettingResponse:
+    """Gets a single non-internal built-in or extension setting (requires SettingsControls scope)."""
+    if req is None:
+        req = extensions_pb2.GetSettingRequest()
+    cmd = extensions_pb2.MainCommand()
+    getattr(cmd, "get_setting").CopyFrom(req)
+    res = send_main_command(cmd)
+    which = res.WhichOneof("response")
+    if which == "error":
+        raise RuntimeError(f"Host error: {res.error.message}")
+    if which == "get_setting":
+        return getattr(res, "get_setting")
+    raise RuntimeError(f"Unexpected response variant: {which}")
+def set_setting(req: extensions_pb2.SetSettingRequest | None = None) -> extensions_pb2.SetSettingResponse:
+    """Updates a non-internal built-in or extension setting (requires SettingsControls scope)."""
+    if req is None:
+        req = extensions_pb2.SetSettingRequest()
+    cmd = extensions_pb2.MainCommand()
+    getattr(cmd, "set_setting").CopyFrom(req)
+    res = send_main_command(cmd)
+    which = res.WhichOneof("response")
+    if which == "error":
+        raise RuntimeError(f"Host error: {res.error.message}")
+    if which == "set_setting":
+        return getattr(res, "set_setting")
+    raise RuntimeError(f"Unexpected response variant: {which}")
+def reset_setting(req: extensions_pb2.ResetSettingRequest | None = None) -> extensions_pb2.ResetSettingResponse:
+    """Resets a non-internal built-in or extension setting to its default (requires SettingsControls scope)."""
+    if req is None:
+        req = extensions_pb2.ResetSettingRequest()
+    cmd = extensions_pb2.MainCommand()
+    getattr(cmd, "reset_setting").CopyFrom(req)
+    res = send_main_command(cmd)
+    which = res.WhichOneof("response")
+    if which == "error":
+        raise RuntimeError(f"Host error: {res.error.message}")
+    if which == "reset_setting":
+        return getattr(res, "reset_setting")
+    raise RuntimeError(f"Unexpected response variant: {which}")
 
 
 class ExtensionApi:
@@ -886,7 +1403,125 @@ class ExtensionApi:
     def get_network_status(self, req: extensions_pb2.GetNetworkStatusRequest | None = None) -> extensions_pb2.GetNetworkStatusResponse:
         """Reports whether the host device currently has network connectivity."""
         return get_network_status(req)
+    def play(self, req: extensions_pb2.PlayRequest | None = None) -> extensions_pb2.PlayResponse:
+        """Starts or resumes playback (requires PlayerControls scope)."""
+        return play(req)
+    def pause(self, req: extensions_pb2.PauseRequest | None = None) -> extensions_pb2.PauseResponse:
+        """Pauses playback (requires PlayerControls scope)."""
+        return pause(req)
+    def play_pause(self, req: extensions_pb2.PlayPauseRequest | None = None) -> extensions_pb2.PlayPauseResponse:
+        """Toggles playback between playing and paused (requires PlayerControls scope)."""
+        return play_pause(req)
+    def stop(self, req: extensions_pb2.StopRequest | None = None) -> extensions_pb2.StopResponse:
+        """Stops playback (requires PlayerControls scope)."""
+        return stop(req)
+    def next_song(self, req: extensions_pb2.NextSongRequest | None = None) -> extensions_pb2.NextSongResponse:
+        """Advances to the next song in the queue (requires PlayerControls scope)."""
+        return next_song(req)
+    def prev_song(self, req: extensions_pb2.PrevSongRequest | None = None) -> extensions_pb2.PrevSongResponse:
+        """Moves to the previous song in the queue (requires PlayerControls scope)."""
+        return prev_song(req)
+    def seek(self, req: extensions_pb2.SeekRequest | None = None) -> extensions_pb2.SeekResponse:
+        """Seeks playback to the specified position in seconds (requires PlayerControls scope)."""
+        return seek(req)
+    def set_volume(self, req: extensions_pb2.SetVolumeRequest | None = None) -> extensions_pb2.SetVolumeResponse:
+        """Sets playback volume from 0 to 100 (requires PlayerControls scope)."""
+        return set_volume(req)
+    def get_repeat_mode(self, req: extensions_pb2.GetRepeatModeRequest | None = None) -> extensions_pb2.GetRepeatModeResponse:
+        """Gets the current repeat mode (requires PlayerControls scope)."""
+        return get_repeat_mode(req)
+    def set_repeat(self, req: extensions_pb2.SetRepeatRequest | None = None) -> extensions_pb2.SetRepeatResponse:
+        """Sets the current repeat mode (requires PlayerControls scope)."""
+        return set_repeat(req)
+    def shuffle_queue(self, req: extensions_pb2.ShuffleQueueRequest | None = None) -> extensions_pb2.ShuffleQueueResponse:
+        """Shuffles the current playback queue (requires PlayerControls scope)."""
+        return shuffle_queue(req)
+    def play_song(self, req: extensions_pb2.PlaySongRequest | None = None) -> extensions_pb2.PlaySongResponse:
+        """Plays the supplied songs immediately, optionally clearing the queue (requires PlayerControls scope)."""
+        return play_song(req)
+    def add_to_queue(self, req: extensions_pb2.AddToQueueRequest | None = None) -> extensions_pb2.AddToQueueResponse:
+        """Appends songs to the end of the playback queue (requires PlayerControls scope)."""
+        return add_to_queue(req)
+    def add_to_queue_next(self, req: extensions_pb2.AddToQueueNextRequest | None = None) -> extensions_pb2.AddToQueueNextResponse:
+        """Inserts songs to play immediately after the current track (requires PlayerControls scope)."""
+        return add_to_queue_next(req)
+    def remove_from_queue(self, req: extensions_pb2.RemoveFromQueueRequest | None = None) -> extensions_pb2.RemoveFromQueueResponse:
+        """Removes the item at the given queue index (requires PlayerControls scope)."""
+        return remove_from_queue(req)
+    def move_queue_item(self, req: extensions_pb2.MoveQueueItemRequest | None = None) -> extensions_pb2.MoveQueueItemResponse:
+        """Moves a queue item from one index to another (requires PlayerControls scope)."""
+        return move_queue_item(req)
+    def clear_queue(self, req: extensions_pb2.ClearQueueRequest | None = None) -> extensions_pb2.ClearQueueResponse:
+        """Clears all items from the playback queue (requires PlayerControls scope)."""
+        return clear_queue(req)
+    def play_queue_index(self, req: extensions_pb2.PlayQueueIndexRequest | None = None) -> extensions_pb2.PlayQueueIndexResponse:
+        """Starts playing the item at the specified queue index (requires PlayerControls scope)."""
+        return play_queue_index(req)
+    def delete_playlist(self, req: extensions_pb2.DeletePlaylistRequest | None = None) -> extensions_pb2.DeletePlaylistResponse:
+        """Deletes a playlist from the host database (requires LibraryControls scope)."""
+        return delete_playlist(req)
+    def rename_playlist(self, req: extensions_pb2.RenamePlaylistRequest | None = None) -> extensions_pb2.RenamePlaylistResponse:
+        """Renames an existing playlist in the host database (requires LibraryControls scope)."""
+        return rename_playlist(req)
+    def remove_from_playlist(self, req: extensions_pb2.RemoveFromPlaylistRequest | None = None) -> extensions_pb2.RemoveFromPlaylistResponse:
+        """Removes songs from a playlist in the host database (requires LibraryControls scope)."""
+        return remove_from_playlist(req)
+    def trigger_scan(self, req: extensions_pb2.TriggerScanRequest | None = None) -> extensions_pb2.TriggerScanResponse:
+        """Triggers a local library scan (requires LibraryControls scope)."""
+        return trigger_scan(req)
+    def list_providers(self, req: extensions_pb2.ListProvidersRequest | None = None) -> extensions_pb2.ListProvidersResponse:
+        """Lists active extensions and their provider status (requires ProviderAccess scope)."""
+        return list_providers(req)
+    def search_providers(self, req: extensions_pb2.SearchProvidersRequest | None = None) -> extensions_pb2.SearchProvidersResponse:
+        """Searches across active search providers (requires ProviderAccess scope)."""
+        return search_providers(req)
+    def get_provider_playlists(self, req: extensions_pb2.GetProviderPlaylistsRequest | None = None) -> extensions_pb2.GetProviderPlaylistsResponse:
+        """Fetches playlists from a specific provider extension (requires ProviderAccess scope)."""
+        return get_provider_playlists(req)
+    def get_provider_playlist_content(self, req: extensions_pb2.GetProviderPlaylistContentRequest | None = None) -> extensions_pb2.GetProviderPlaylistContentResponse:
+        """Fetches playlist tracks from a specific provider extension (requires ProviderAccess scope)."""
+        return get_provider_playlist_content(req)
+    def get_provider_playback_details(self, req: extensions_pb2.GetProviderPlaybackDetailsRequest | None = None) -> extensions_pb2.GetProviderPlaybackDetailsResponse:
+        """Fetches playback details for a song from a provider extension (requires ProviderAccess scope)."""
+        return get_provider_playback_details(req)
+    def get_provider_recommendations(self, req: extensions_pb2.GetProviderRecommendationsRequest | None = None) -> extensions_pb2.GetProviderRecommendationsResponse:
+        """Fetches song recommendations from one or all providers (requires ProviderAccess scope)."""
+        return get_provider_recommendations(req)
+    def get_provider_lyrics(self, req: extensions_pb2.GetProviderLyricsRequest | None = None) -> extensions_pb2.GetProviderLyricsResponse:
+        """Fetches lyrics for a song from one or all providers (requires ProviderAccess scope)."""
+        return get_provider_lyrics(req)
+    def get_provider_artist_songs(self, req: extensions_pb2.GetProviderArtistSongsRequest | None = None) -> extensions_pb2.GetProviderArtistSongsResponse:
+        """Fetches songs for an artist from a specific provider extension (requires ProviderAccess scope)."""
+        return get_provider_artist_songs(req)
+    def get_provider_album_songs(self, req: extensions_pb2.GetProviderAlbumSongsRequest | None = None) -> extensions_pb2.GetProviderAlbumSongsResponse:
+        """Fetches songs for an album from a specific provider extension (requires ProviderAccess scope)."""
+        return get_provider_album_songs(req)
+    def list_all_accounts(self, req: extensions_pb2.ListAllAccountsRequest | None = None) -> extensions_pb2.ListAllAccountsResponse:
+        """Lists all accounts exposed by active extensions (requires AccountManagement scope)."""
+        return list_all_accounts(req)
+    def start_account_login(self, req: extensions_pb2.StartAccountLoginRequest | None = None) -> extensions_pb2.StartAccountLoginResponse:
+        """Initiates account login for a provider extension (requires AccountManagement scope)."""
+        return start_account_login(req)
+    def perform_account_logout(self, req: extensions_pb2.PerformAccountLogoutRequest | None = None) -> extensions_pb2.PerformAccountLogoutResponse:
+        """Logs out of an account for a provider extension (requires AccountManagement scope)."""
+        return perform_account_logout(req)
+    def submit_oauth_callback(self, req: extensions_pb2.SubmitOauthCallbackRequest | None = None) -> extensions_pb2.SubmitOauthCallbackResponse:
+        """Submits an OAuth callback URL to the host OAuth manager (requires AccountManagement scope)."""
+        return submit_oauth_callback(req)
+    def list_settings(self, req: extensions_pb2.ListSettingsRequest | None = None) -> extensions_pb2.ListSettingsResponse:
+        """Lists non-internal built-in and extension settings (requires SettingsControls scope)."""
+        return list_settings(req)
+    def get_setting(self, req: extensions_pb2.GetSettingRequest | None = None) -> extensions_pb2.GetSettingResponse:
+        """Gets a single non-internal built-in or extension setting (requires SettingsControls scope)."""
+        return get_setting(req)
+    def set_setting(self, req: extensions_pb2.SetSettingRequest | None = None) -> extensions_pb2.SetSettingResponse:
+        """Updates a non-internal built-in or extension setting (requires SettingsControls scope)."""
+        return set_setting(req)
+    def reset_setting(self, req: extensions_pb2.ResetSettingRequest | None = None) -> extensions_pb2.ResetSettingResponse:
+        """Resets a non-internal built-in or extension setting to its default (requires SettingsControls scope)."""
+        return reset_setting(req)
 
 
 class Extension(Provider, Accounts, ContextMenu, PlayerEvents, DatabaseEvents, PreferenceEvents, PlayerProvider, ABC):
+    """Base class combining every guest service interface with the `api` client."""
     api: ExtensionApi = ExtensionApi()

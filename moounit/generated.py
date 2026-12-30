@@ -160,6 +160,123 @@ MAIN_COMMAND_DEFAULT_RESPONSES: dict[str, Callable[[], extensions_pb2.MainComman
     "get_network_status": lambda: extensions_pb2.MainCommandResponse(
         get_network_status=extensions_pb2.GetNetworkStatusResponse()
     ),
+    "play": lambda: extensions_pb2.MainCommandResponse(
+        play=extensions_pb2.PlayResponse()
+    ),
+    "pause": lambda: extensions_pb2.MainCommandResponse(
+        pause=extensions_pb2.PauseResponse()
+    ),
+    "play_pause": lambda: extensions_pb2.MainCommandResponse(
+        play_pause=extensions_pb2.PlayPauseResponse()
+    ),
+    "stop": lambda: extensions_pb2.MainCommandResponse(
+        stop=extensions_pb2.StopResponse()
+    ),
+    "next_song": lambda: extensions_pb2.MainCommandResponse(
+        next_song=extensions_pb2.NextSongResponse()
+    ),
+    "prev_song": lambda: extensions_pb2.MainCommandResponse(
+        prev_song=extensions_pb2.PrevSongResponse()
+    ),
+    "seek": lambda: extensions_pb2.MainCommandResponse(
+        seek=extensions_pb2.SeekResponse()
+    ),
+    "set_volume": lambda: extensions_pb2.MainCommandResponse(
+        set_volume=extensions_pb2.SetVolumeResponse()
+    ),
+    "get_repeat_mode": lambda: extensions_pb2.MainCommandResponse(
+        get_repeat_mode=extensions_pb2.GetRepeatModeResponse()
+    ),
+    "set_repeat": lambda: extensions_pb2.MainCommandResponse(
+        set_repeat=extensions_pb2.SetRepeatResponse()
+    ),
+    "shuffle_queue": lambda: extensions_pb2.MainCommandResponse(
+        shuffle_queue=extensions_pb2.ShuffleQueueResponse()
+    ),
+    "play_song": lambda: extensions_pb2.MainCommandResponse(
+        play_song=extensions_pb2.PlaySongResponse()
+    ),
+    "add_to_queue": lambda: extensions_pb2.MainCommandResponse(
+        add_to_queue=extensions_pb2.AddToQueueResponse()
+    ),
+    "add_to_queue_next": lambda: extensions_pb2.MainCommandResponse(
+        add_to_queue_next=extensions_pb2.AddToQueueNextResponse()
+    ),
+    "remove_from_queue": lambda: extensions_pb2.MainCommandResponse(
+        remove_from_queue=extensions_pb2.RemoveFromQueueResponse()
+    ),
+    "move_queue_item": lambda: extensions_pb2.MainCommandResponse(
+        move_queue_item=extensions_pb2.MoveQueueItemResponse()
+    ),
+    "clear_queue": lambda: extensions_pb2.MainCommandResponse(
+        clear_queue=extensions_pb2.ClearQueueResponse()
+    ),
+    "play_queue_index": lambda: extensions_pb2.MainCommandResponse(
+        play_queue_index=extensions_pb2.PlayQueueIndexResponse()
+    ),
+    "delete_playlist": lambda: extensions_pb2.MainCommandResponse(
+        delete_playlist=extensions_pb2.DeletePlaylistResponse()
+    ),
+    "rename_playlist": lambda: extensions_pb2.MainCommandResponse(
+        rename_playlist=extensions_pb2.RenamePlaylistResponse()
+    ),
+    "remove_from_playlist": lambda: extensions_pb2.MainCommandResponse(
+        remove_from_playlist=extensions_pb2.RemoveFromPlaylistResponse()
+    ),
+    "trigger_scan": lambda: extensions_pb2.MainCommandResponse(
+        trigger_scan=extensions_pb2.TriggerScanResponse()
+    ),
+    "list_providers": lambda: extensions_pb2.MainCommandResponse(
+        list_providers=extensions_pb2.ListProvidersResponse()
+    ),
+    "search_providers": lambda: extensions_pb2.MainCommandResponse(
+        search_providers=extensions_pb2.SearchProvidersResponse()
+    ),
+    "get_provider_playlists": lambda: extensions_pb2.MainCommandResponse(
+        get_provider_playlists=extensions_pb2.GetProviderPlaylistsResponse()
+    ),
+    "get_provider_playlist_content": lambda: extensions_pb2.MainCommandResponse(
+        get_provider_playlist_content=extensions_pb2.GetProviderPlaylistContentResponse()
+    ),
+    "get_provider_playback_details": lambda: extensions_pb2.MainCommandResponse(
+        get_provider_playback_details=extensions_pb2.GetProviderPlaybackDetailsResponse()
+    ),
+    "get_provider_recommendations": lambda: extensions_pb2.MainCommandResponse(
+        get_provider_recommendations=extensions_pb2.GetProviderRecommendationsResponse()
+    ),
+    "get_provider_lyrics": lambda: extensions_pb2.MainCommandResponse(
+        get_provider_lyrics=extensions_pb2.GetProviderLyricsResponse()
+    ),
+    "get_provider_artist_songs": lambda: extensions_pb2.MainCommandResponse(
+        get_provider_artist_songs=extensions_pb2.GetProviderArtistSongsResponse()
+    ),
+    "get_provider_album_songs": lambda: extensions_pb2.MainCommandResponse(
+        get_provider_album_songs=extensions_pb2.GetProviderAlbumSongsResponse()
+    ),
+    "list_all_accounts": lambda: extensions_pb2.MainCommandResponse(
+        list_all_accounts=extensions_pb2.ListAllAccountsResponse()
+    ),
+    "start_account_login": lambda: extensions_pb2.MainCommandResponse(
+        start_account_login=extensions_pb2.StartAccountLoginResponse()
+    ),
+    "perform_account_logout": lambda: extensions_pb2.MainCommandResponse(
+        perform_account_logout=extensions_pb2.PerformAccountLogoutResponse()
+    ),
+    "submit_oauth_callback": lambda: extensions_pb2.MainCommandResponse(
+        submit_oauth_callback=extensions_pb2.SubmitOauthCallbackResponse()
+    ),
+    "list_settings": lambda: extensions_pb2.MainCommandResponse(
+        list_settings=extensions_pb2.ListSettingsResponse()
+    ),
+    "get_setting": lambda: extensions_pb2.MainCommandResponse(
+        get_setting=extensions_pb2.GetSettingResponse()
+    ),
+    "set_setting": lambda: extensions_pb2.MainCommandResponse(
+        set_setting=extensions_pb2.SetSettingResponse()
+    ),
+    "reset_setting": lambda: extensions_pb2.MainCommandResponse(
+        reset_setting=extensions_pb2.ResetSettingResponse()
+    ),
 }
 
 
@@ -188,7 +305,7 @@ class GeneratedMoounitExpectationClient:
         response: extensions_pb2.OpenClientFdResponse | Callable[[], extensions_pb2.OpenClientFdResponse] | None = None,
         times: int = 1,
     ) -> None:
-        """Expects host call to open_client_fd: Opens a client socket at the specified path and returns a handle. Requires `allowed_paths`."""
+        """Expects host call to open_client_fd: Opens a client socket at the specified path and returns a file descriptor handle."""
         cmd = extensions_pb2.MainCommand(open_client_fd=req)
         res_val = response if response is not None else extensions_pb2.OpenClientFdResponse()
         res = (
@@ -236,7 +353,7 @@ class GeneratedMoounitExpectationClient:
         response: extensions_pb2.BatchHttpResponse | Callable[[], extensions_pb2.BatchHttpResponse] | None = None,
         times: int = 1,
     ) -> None:
-        """Expects host call to batch_http_request: Executes a batch of HTTP requests on the host. Requires `allowed_hosts`."""
+        """Expects host call to batch_http_request: Executes a batch of HTTP requests via the host network runner."""
         cmd = extensions_pb2.MainCommand(batch_http_request=req)
         res_val = response if response is not None else extensions_pb2.BatchHttpResponse()
         res = (
@@ -700,7 +817,7 @@ class GeneratedMoounitExpectationClient:
         response: extensions_pb2.SpawnProcessResponse | Callable[[], extensions_pb2.SpawnProcessResponse] | None = None,
         times: int = 1,
     ) -> None:
-        """Expects host call to spawn_process: Spawns a child process on the host. Requires `binaries` and matching `allowed_paths`."""
+        """Expects host call to spawn_process: Spawns a child process on the host system within permitted binary limits."""
         cmd = extensions_pb2.MainCommand(spawn_process=req)
         res_val = response if response is not None else extensions_pb2.SpawnProcessResponse()
         res = (
@@ -796,7 +913,7 @@ class GeneratedMoounitExpectationClient:
         response: extensions_pb2.WsConnectResponse | Callable[[], extensions_pb2.WsConnectResponse] | None = None,
         times: int = 1,
     ) -> None:
-        """Expects host call to ws_connect: Opens a WebSocket client connection on the host. Requires `allowed_hosts`."""
+        """Expects host call to ws_connect: Establishes a WebSocket client connection to a remote WebSocket server."""
         cmd = extensions_pb2.MainCommand(ws_connect=req)
         res_val = response if response is not None else extensions_pb2.WsConnectResponse()
         res = (
@@ -915,6 +1032,630 @@ class GeneratedMoounitExpectationClient:
             (lambda r=res_val: extensions_pb2.MainCommandResponse(get_network_status=r()))
             if callable(res_val)
             else extensions_pb2.MainCommandResponse(get_network_status=res_val)
+        )
+        self.expect_command(cmd, res, times=times)
+
+    def expect_play(
+        self,
+        req: extensions_pb2.PlayRequest,
+        response: extensions_pb2.PlayResponse | Callable[[], extensions_pb2.PlayResponse] | None = None,
+        times: int = 1,
+    ) -> None:
+        """Expects host call to play: Starts or resumes playback (requires PlayerControls scope)."""
+        cmd = extensions_pb2.MainCommand(play=req)
+        res_val = response if response is not None else extensions_pb2.PlayResponse()
+        res = (
+            (lambda r=res_val: extensions_pb2.MainCommandResponse(play=r()))
+            if callable(res_val)
+            else extensions_pb2.MainCommandResponse(play=res_val)
+        )
+        self.expect_command(cmd, res, times=times)
+
+    def expect_pause(
+        self,
+        req: extensions_pb2.PauseRequest,
+        response: extensions_pb2.PauseResponse | Callable[[], extensions_pb2.PauseResponse] | None = None,
+        times: int = 1,
+    ) -> None:
+        """Expects host call to pause: Pauses playback (requires PlayerControls scope)."""
+        cmd = extensions_pb2.MainCommand(pause=req)
+        res_val = response if response is not None else extensions_pb2.PauseResponse()
+        res = (
+            (lambda r=res_val: extensions_pb2.MainCommandResponse(pause=r()))
+            if callable(res_val)
+            else extensions_pb2.MainCommandResponse(pause=res_val)
+        )
+        self.expect_command(cmd, res, times=times)
+
+    def expect_play_pause(
+        self,
+        req: extensions_pb2.PlayPauseRequest,
+        response: extensions_pb2.PlayPauseResponse | Callable[[], extensions_pb2.PlayPauseResponse] | None = None,
+        times: int = 1,
+    ) -> None:
+        """Expects host call to play_pause: Toggles playback between playing and paused (requires PlayerControls scope)."""
+        cmd = extensions_pb2.MainCommand(play_pause=req)
+        res_val = response if response is not None else extensions_pb2.PlayPauseResponse()
+        res = (
+            (lambda r=res_val: extensions_pb2.MainCommandResponse(play_pause=r()))
+            if callable(res_val)
+            else extensions_pb2.MainCommandResponse(play_pause=res_val)
+        )
+        self.expect_command(cmd, res, times=times)
+
+    def expect_stop(
+        self,
+        req: extensions_pb2.StopRequest,
+        response: extensions_pb2.StopResponse | Callable[[], extensions_pb2.StopResponse] | None = None,
+        times: int = 1,
+    ) -> None:
+        """Expects host call to stop: Stops playback (requires PlayerControls scope)."""
+        cmd = extensions_pb2.MainCommand(stop=req)
+        res_val = response if response is not None else extensions_pb2.StopResponse()
+        res = (
+            (lambda r=res_val: extensions_pb2.MainCommandResponse(stop=r()))
+            if callable(res_val)
+            else extensions_pb2.MainCommandResponse(stop=res_val)
+        )
+        self.expect_command(cmd, res, times=times)
+
+    def expect_next_song(
+        self,
+        req: extensions_pb2.NextSongRequest,
+        response: extensions_pb2.NextSongResponse | Callable[[], extensions_pb2.NextSongResponse] | None = None,
+        times: int = 1,
+    ) -> None:
+        """Expects host call to next_song: Advances to the next song in the queue (requires PlayerControls scope)."""
+        cmd = extensions_pb2.MainCommand(next_song=req)
+        res_val = response if response is not None else extensions_pb2.NextSongResponse()
+        res = (
+            (lambda r=res_val: extensions_pb2.MainCommandResponse(next_song=r()))
+            if callable(res_val)
+            else extensions_pb2.MainCommandResponse(next_song=res_val)
+        )
+        self.expect_command(cmd, res, times=times)
+
+    def expect_prev_song(
+        self,
+        req: extensions_pb2.PrevSongRequest,
+        response: extensions_pb2.PrevSongResponse | Callable[[], extensions_pb2.PrevSongResponse] | None = None,
+        times: int = 1,
+    ) -> None:
+        """Expects host call to prev_song: Moves to the previous song in the queue (requires PlayerControls scope)."""
+        cmd = extensions_pb2.MainCommand(prev_song=req)
+        res_val = response if response is not None else extensions_pb2.PrevSongResponse()
+        res = (
+            (lambda r=res_val: extensions_pb2.MainCommandResponse(prev_song=r()))
+            if callable(res_val)
+            else extensions_pb2.MainCommandResponse(prev_song=res_val)
+        )
+        self.expect_command(cmd, res, times=times)
+
+    def expect_seek(
+        self,
+        req: extensions_pb2.SeekRequest,
+        response: extensions_pb2.SeekResponse | Callable[[], extensions_pb2.SeekResponse] | None = None,
+        times: int = 1,
+    ) -> None:
+        """Expects host call to seek: Seeks playback to the specified position in seconds (requires PlayerControls scope)."""
+        cmd = extensions_pb2.MainCommand(seek=req)
+        res_val = response if response is not None else extensions_pb2.SeekResponse()
+        res = (
+            (lambda r=res_val: extensions_pb2.MainCommandResponse(seek=r()))
+            if callable(res_val)
+            else extensions_pb2.MainCommandResponse(seek=res_val)
+        )
+        self.expect_command(cmd, res, times=times)
+
+    def expect_set_volume(
+        self,
+        req: extensions_pb2.SetVolumeRequest,
+        response: extensions_pb2.SetVolumeResponse | Callable[[], extensions_pb2.SetVolumeResponse] | None = None,
+        times: int = 1,
+    ) -> None:
+        """Expects host call to set_volume: Sets playback volume from 0 to 100 (requires PlayerControls scope)."""
+        cmd = extensions_pb2.MainCommand(set_volume=req)
+        res_val = response if response is not None else extensions_pb2.SetVolumeResponse()
+        res = (
+            (lambda r=res_val: extensions_pb2.MainCommandResponse(set_volume=r()))
+            if callable(res_val)
+            else extensions_pb2.MainCommandResponse(set_volume=res_val)
+        )
+        self.expect_command(cmd, res, times=times)
+
+    def expect_get_repeat_mode(
+        self,
+        req: extensions_pb2.GetRepeatModeRequest,
+        response: extensions_pb2.GetRepeatModeResponse | Callable[[], extensions_pb2.GetRepeatModeResponse] | None = None,
+        times: int = 1,
+    ) -> None:
+        """Expects host call to get_repeat_mode: Gets the current repeat mode (requires PlayerControls scope)."""
+        cmd = extensions_pb2.MainCommand(get_repeat_mode=req)
+        res_val = response if response is not None else extensions_pb2.GetRepeatModeResponse()
+        res = (
+            (lambda r=res_val: extensions_pb2.MainCommandResponse(get_repeat_mode=r()))
+            if callable(res_val)
+            else extensions_pb2.MainCommandResponse(get_repeat_mode=res_val)
+        )
+        self.expect_command(cmd, res, times=times)
+
+    def expect_set_repeat(
+        self,
+        req: extensions_pb2.SetRepeatRequest,
+        response: extensions_pb2.SetRepeatResponse | Callable[[], extensions_pb2.SetRepeatResponse] | None = None,
+        times: int = 1,
+    ) -> None:
+        """Expects host call to set_repeat: Sets the current repeat mode (requires PlayerControls scope)."""
+        cmd = extensions_pb2.MainCommand(set_repeat=req)
+        res_val = response if response is not None else extensions_pb2.SetRepeatResponse()
+        res = (
+            (lambda r=res_val: extensions_pb2.MainCommandResponse(set_repeat=r()))
+            if callable(res_val)
+            else extensions_pb2.MainCommandResponse(set_repeat=res_val)
+        )
+        self.expect_command(cmd, res, times=times)
+
+    def expect_shuffle_queue(
+        self,
+        req: extensions_pb2.ShuffleQueueRequest,
+        response: extensions_pb2.ShuffleQueueResponse | Callable[[], extensions_pb2.ShuffleQueueResponse] | None = None,
+        times: int = 1,
+    ) -> None:
+        """Expects host call to shuffle_queue: Shuffles the current playback queue (requires PlayerControls scope)."""
+        cmd = extensions_pb2.MainCommand(shuffle_queue=req)
+        res_val = response if response is not None else extensions_pb2.ShuffleQueueResponse()
+        res = (
+            (lambda r=res_val: extensions_pb2.MainCommandResponse(shuffle_queue=r()))
+            if callable(res_val)
+            else extensions_pb2.MainCommandResponse(shuffle_queue=res_val)
+        )
+        self.expect_command(cmd, res, times=times)
+
+    def expect_play_song(
+        self,
+        req: extensions_pb2.PlaySongRequest,
+        response: extensions_pb2.PlaySongResponse | Callable[[], extensions_pb2.PlaySongResponse] | None = None,
+        times: int = 1,
+    ) -> None:
+        """Expects host call to play_song: Plays the supplied songs immediately, optionally clearing the queue (requires PlayerControls scope)."""
+        cmd = extensions_pb2.MainCommand(play_song=req)
+        res_val = response if response is not None else extensions_pb2.PlaySongResponse()
+        res = (
+            (lambda r=res_val: extensions_pb2.MainCommandResponse(play_song=r()))
+            if callable(res_val)
+            else extensions_pb2.MainCommandResponse(play_song=res_val)
+        )
+        self.expect_command(cmd, res, times=times)
+
+    def expect_add_to_queue(
+        self,
+        req: extensions_pb2.AddToQueueRequest,
+        response: extensions_pb2.AddToQueueResponse | Callable[[], extensions_pb2.AddToQueueResponse] | None = None,
+        times: int = 1,
+    ) -> None:
+        """Expects host call to add_to_queue: Appends songs to the end of the playback queue (requires PlayerControls scope)."""
+        cmd = extensions_pb2.MainCommand(add_to_queue=req)
+        res_val = response if response is not None else extensions_pb2.AddToQueueResponse()
+        res = (
+            (lambda r=res_val: extensions_pb2.MainCommandResponse(add_to_queue=r()))
+            if callable(res_val)
+            else extensions_pb2.MainCommandResponse(add_to_queue=res_val)
+        )
+        self.expect_command(cmd, res, times=times)
+
+    def expect_add_to_queue_next(
+        self,
+        req: extensions_pb2.AddToQueueNextRequest,
+        response: extensions_pb2.AddToQueueNextResponse | Callable[[], extensions_pb2.AddToQueueNextResponse] | None = None,
+        times: int = 1,
+    ) -> None:
+        """Expects host call to add_to_queue_next: Inserts songs to play immediately after the current track (requires PlayerControls scope)."""
+        cmd = extensions_pb2.MainCommand(add_to_queue_next=req)
+        res_val = response if response is not None else extensions_pb2.AddToQueueNextResponse()
+        res = (
+            (lambda r=res_val: extensions_pb2.MainCommandResponse(add_to_queue_next=r()))
+            if callable(res_val)
+            else extensions_pb2.MainCommandResponse(add_to_queue_next=res_val)
+        )
+        self.expect_command(cmd, res, times=times)
+
+    def expect_remove_from_queue(
+        self,
+        req: extensions_pb2.RemoveFromQueueRequest,
+        response: extensions_pb2.RemoveFromQueueResponse | Callable[[], extensions_pb2.RemoveFromQueueResponse] | None = None,
+        times: int = 1,
+    ) -> None:
+        """Expects host call to remove_from_queue: Removes the item at the given queue index (requires PlayerControls scope)."""
+        cmd = extensions_pb2.MainCommand(remove_from_queue=req)
+        res_val = response if response is not None else extensions_pb2.RemoveFromQueueResponse()
+        res = (
+            (lambda r=res_val: extensions_pb2.MainCommandResponse(remove_from_queue=r()))
+            if callable(res_val)
+            else extensions_pb2.MainCommandResponse(remove_from_queue=res_val)
+        )
+        self.expect_command(cmd, res, times=times)
+
+    def expect_move_queue_item(
+        self,
+        req: extensions_pb2.MoveQueueItemRequest,
+        response: extensions_pb2.MoveQueueItemResponse | Callable[[], extensions_pb2.MoveQueueItemResponse] | None = None,
+        times: int = 1,
+    ) -> None:
+        """Expects host call to move_queue_item: Moves a queue item from one index to another (requires PlayerControls scope)."""
+        cmd = extensions_pb2.MainCommand(move_queue_item=req)
+        res_val = response if response is not None else extensions_pb2.MoveQueueItemResponse()
+        res = (
+            (lambda r=res_val: extensions_pb2.MainCommandResponse(move_queue_item=r()))
+            if callable(res_val)
+            else extensions_pb2.MainCommandResponse(move_queue_item=res_val)
+        )
+        self.expect_command(cmd, res, times=times)
+
+    def expect_clear_queue(
+        self,
+        req: extensions_pb2.ClearQueueRequest,
+        response: extensions_pb2.ClearQueueResponse | Callable[[], extensions_pb2.ClearQueueResponse] | None = None,
+        times: int = 1,
+    ) -> None:
+        """Expects host call to clear_queue: Clears all items from the playback queue (requires PlayerControls scope)."""
+        cmd = extensions_pb2.MainCommand(clear_queue=req)
+        res_val = response if response is not None else extensions_pb2.ClearQueueResponse()
+        res = (
+            (lambda r=res_val: extensions_pb2.MainCommandResponse(clear_queue=r()))
+            if callable(res_val)
+            else extensions_pb2.MainCommandResponse(clear_queue=res_val)
+        )
+        self.expect_command(cmd, res, times=times)
+
+    def expect_play_queue_index(
+        self,
+        req: extensions_pb2.PlayQueueIndexRequest,
+        response: extensions_pb2.PlayQueueIndexResponse | Callable[[], extensions_pb2.PlayQueueIndexResponse] | None = None,
+        times: int = 1,
+    ) -> None:
+        """Expects host call to play_queue_index: Starts playing the item at the specified queue index (requires PlayerControls scope)."""
+        cmd = extensions_pb2.MainCommand(play_queue_index=req)
+        res_val = response if response is not None else extensions_pb2.PlayQueueIndexResponse()
+        res = (
+            (lambda r=res_val: extensions_pb2.MainCommandResponse(play_queue_index=r()))
+            if callable(res_val)
+            else extensions_pb2.MainCommandResponse(play_queue_index=res_val)
+        )
+        self.expect_command(cmd, res, times=times)
+
+    def expect_delete_playlist(
+        self,
+        req: extensions_pb2.DeletePlaylistRequest,
+        response: extensions_pb2.DeletePlaylistResponse | Callable[[], extensions_pb2.DeletePlaylistResponse] | None = None,
+        times: int = 1,
+    ) -> None:
+        """Expects host call to delete_playlist: Deletes a playlist from the host database (requires LibraryControls scope)."""
+        cmd = extensions_pb2.MainCommand(delete_playlist=req)
+        res_val = response if response is not None else extensions_pb2.DeletePlaylistResponse()
+        res = (
+            (lambda r=res_val: extensions_pb2.MainCommandResponse(delete_playlist=r()))
+            if callable(res_val)
+            else extensions_pb2.MainCommandResponse(delete_playlist=res_val)
+        )
+        self.expect_command(cmd, res, times=times)
+
+    def expect_rename_playlist(
+        self,
+        req: extensions_pb2.RenamePlaylistRequest,
+        response: extensions_pb2.RenamePlaylistResponse | Callable[[], extensions_pb2.RenamePlaylistResponse] | None = None,
+        times: int = 1,
+    ) -> None:
+        """Expects host call to rename_playlist: Renames an existing playlist in the host database (requires LibraryControls scope)."""
+        cmd = extensions_pb2.MainCommand(rename_playlist=req)
+        res_val = response if response is not None else extensions_pb2.RenamePlaylistResponse()
+        res = (
+            (lambda r=res_val: extensions_pb2.MainCommandResponse(rename_playlist=r()))
+            if callable(res_val)
+            else extensions_pb2.MainCommandResponse(rename_playlist=res_val)
+        )
+        self.expect_command(cmd, res, times=times)
+
+    def expect_remove_from_playlist(
+        self,
+        req: extensions_pb2.RemoveFromPlaylistRequest,
+        response: extensions_pb2.RemoveFromPlaylistResponse | Callable[[], extensions_pb2.RemoveFromPlaylistResponse] | None = None,
+        times: int = 1,
+    ) -> None:
+        """Expects host call to remove_from_playlist: Removes songs from a playlist in the host database (requires LibraryControls scope)."""
+        cmd = extensions_pb2.MainCommand(remove_from_playlist=req)
+        res_val = response if response is not None else extensions_pb2.RemoveFromPlaylistResponse()
+        res = (
+            (lambda r=res_val: extensions_pb2.MainCommandResponse(remove_from_playlist=r()))
+            if callable(res_val)
+            else extensions_pb2.MainCommandResponse(remove_from_playlist=res_val)
+        )
+        self.expect_command(cmd, res, times=times)
+
+    def expect_trigger_scan(
+        self,
+        req: extensions_pb2.TriggerScanRequest,
+        response: extensions_pb2.TriggerScanResponse | Callable[[], extensions_pb2.TriggerScanResponse] | None = None,
+        times: int = 1,
+    ) -> None:
+        """Expects host call to trigger_scan: Triggers a local library scan (requires LibraryControls scope)."""
+        cmd = extensions_pb2.MainCommand(trigger_scan=req)
+        res_val = response if response is not None else extensions_pb2.TriggerScanResponse()
+        res = (
+            (lambda r=res_val: extensions_pb2.MainCommandResponse(trigger_scan=r()))
+            if callable(res_val)
+            else extensions_pb2.MainCommandResponse(trigger_scan=res_val)
+        )
+        self.expect_command(cmd, res, times=times)
+
+    def expect_list_providers(
+        self,
+        req: extensions_pb2.ListProvidersRequest,
+        response: extensions_pb2.ListProvidersResponse | Callable[[], extensions_pb2.ListProvidersResponse] | None = None,
+        times: int = 1,
+    ) -> None:
+        """Expects host call to list_providers: Lists active extensions and their provider status (requires ProviderAccess scope)."""
+        cmd = extensions_pb2.MainCommand(list_providers=req)
+        res_val = response if response is not None else extensions_pb2.ListProvidersResponse()
+        res = (
+            (lambda r=res_val: extensions_pb2.MainCommandResponse(list_providers=r()))
+            if callable(res_val)
+            else extensions_pb2.MainCommandResponse(list_providers=res_val)
+        )
+        self.expect_command(cmd, res, times=times)
+
+    def expect_search_providers(
+        self,
+        req: extensions_pb2.SearchProvidersRequest,
+        response: extensions_pb2.SearchProvidersResponse | Callable[[], extensions_pb2.SearchProvidersResponse] | None = None,
+        times: int = 1,
+    ) -> None:
+        """Expects host call to search_providers: Searches across active search providers (requires ProviderAccess scope)."""
+        cmd = extensions_pb2.MainCommand(search_providers=req)
+        res_val = response if response is not None else extensions_pb2.SearchProvidersResponse()
+        res = (
+            (lambda r=res_val: extensions_pb2.MainCommandResponse(search_providers=r()))
+            if callable(res_val)
+            else extensions_pb2.MainCommandResponse(search_providers=res_val)
+        )
+        self.expect_command(cmd, res, times=times)
+
+    def expect_get_provider_playlists(
+        self,
+        req: extensions_pb2.GetProviderPlaylistsRequest,
+        response: extensions_pb2.GetProviderPlaylistsResponse | Callable[[], extensions_pb2.GetProviderPlaylistsResponse] | None = None,
+        times: int = 1,
+    ) -> None:
+        """Expects host call to get_provider_playlists: Fetches playlists from a specific provider extension (requires ProviderAccess scope)."""
+        cmd = extensions_pb2.MainCommand(get_provider_playlists=req)
+        res_val = response if response is not None else extensions_pb2.GetProviderPlaylistsResponse()
+        res = (
+            (lambda r=res_val: extensions_pb2.MainCommandResponse(get_provider_playlists=r()))
+            if callable(res_val)
+            else extensions_pb2.MainCommandResponse(get_provider_playlists=res_val)
+        )
+        self.expect_command(cmd, res, times=times)
+
+    def expect_get_provider_playlist_content(
+        self,
+        req: extensions_pb2.GetProviderPlaylistContentRequest,
+        response: extensions_pb2.GetProviderPlaylistContentResponse | Callable[[], extensions_pb2.GetProviderPlaylistContentResponse] | None = None,
+        times: int = 1,
+    ) -> None:
+        """Expects host call to get_provider_playlist_content: Fetches playlist tracks from a specific provider extension (requires ProviderAccess scope)."""
+        cmd = extensions_pb2.MainCommand(get_provider_playlist_content=req)
+        res_val = response if response is not None else extensions_pb2.GetProviderPlaylistContentResponse()
+        res = (
+            (lambda r=res_val: extensions_pb2.MainCommandResponse(get_provider_playlist_content=r()))
+            if callable(res_val)
+            else extensions_pb2.MainCommandResponse(get_provider_playlist_content=res_val)
+        )
+        self.expect_command(cmd, res, times=times)
+
+    def expect_get_provider_playback_details(
+        self,
+        req: extensions_pb2.GetProviderPlaybackDetailsRequest,
+        response: extensions_pb2.GetProviderPlaybackDetailsResponse | Callable[[], extensions_pb2.GetProviderPlaybackDetailsResponse] | None = None,
+        times: int = 1,
+    ) -> None:
+        """Expects host call to get_provider_playback_details: Fetches playback details for a song from a provider extension (requires ProviderAccess scope)."""
+        cmd = extensions_pb2.MainCommand(get_provider_playback_details=req)
+        res_val = response if response is not None else extensions_pb2.GetProviderPlaybackDetailsResponse()
+        res = (
+            (lambda r=res_val: extensions_pb2.MainCommandResponse(get_provider_playback_details=r()))
+            if callable(res_val)
+            else extensions_pb2.MainCommandResponse(get_provider_playback_details=res_val)
+        )
+        self.expect_command(cmd, res, times=times)
+
+    def expect_get_provider_recommendations(
+        self,
+        req: extensions_pb2.GetProviderRecommendationsRequest,
+        response: extensions_pb2.GetProviderRecommendationsResponse | Callable[[], extensions_pb2.GetProviderRecommendationsResponse] | None = None,
+        times: int = 1,
+    ) -> None:
+        """Expects host call to get_provider_recommendations: Fetches song recommendations from one or all providers (requires ProviderAccess scope)."""
+        cmd = extensions_pb2.MainCommand(get_provider_recommendations=req)
+        res_val = response if response is not None else extensions_pb2.GetProviderRecommendationsResponse()
+        res = (
+            (lambda r=res_val: extensions_pb2.MainCommandResponse(get_provider_recommendations=r()))
+            if callable(res_val)
+            else extensions_pb2.MainCommandResponse(get_provider_recommendations=res_val)
+        )
+        self.expect_command(cmd, res, times=times)
+
+    def expect_get_provider_lyrics(
+        self,
+        req: extensions_pb2.GetProviderLyricsRequest,
+        response: extensions_pb2.GetProviderLyricsResponse | Callable[[], extensions_pb2.GetProviderLyricsResponse] | None = None,
+        times: int = 1,
+    ) -> None:
+        """Expects host call to get_provider_lyrics: Fetches lyrics for a song from one or all providers (requires ProviderAccess scope)."""
+        cmd = extensions_pb2.MainCommand(get_provider_lyrics=req)
+        res_val = response if response is not None else extensions_pb2.GetProviderLyricsResponse()
+        res = (
+            (lambda r=res_val: extensions_pb2.MainCommandResponse(get_provider_lyrics=r()))
+            if callable(res_val)
+            else extensions_pb2.MainCommandResponse(get_provider_lyrics=res_val)
+        )
+        self.expect_command(cmd, res, times=times)
+
+    def expect_get_provider_artist_songs(
+        self,
+        req: extensions_pb2.GetProviderArtistSongsRequest,
+        response: extensions_pb2.GetProviderArtistSongsResponse | Callable[[], extensions_pb2.GetProviderArtistSongsResponse] | None = None,
+        times: int = 1,
+    ) -> None:
+        """Expects host call to get_provider_artist_songs: Fetches songs for an artist from a specific provider extension (requires ProviderAccess scope)."""
+        cmd = extensions_pb2.MainCommand(get_provider_artist_songs=req)
+        res_val = response if response is not None else extensions_pb2.GetProviderArtistSongsResponse()
+        res = (
+            (lambda r=res_val: extensions_pb2.MainCommandResponse(get_provider_artist_songs=r()))
+            if callable(res_val)
+            else extensions_pb2.MainCommandResponse(get_provider_artist_songs=res_val)
+        )
+        self.expect_command(cmd, res, times=times)
+
+    def expect_get_provider_album_songs(
+        self,
+        req: extensions_pb2.GetProviderAlbumSongsRequest,
+        response: extensions_pb2.GetProviderAlbumSongsResponse | Callable[[], extensions_pb2.GetProviderAlbumSongsResponse] | None = None,
+        times: int = 1,
+    ) -> None:
+        """Expects host call to get_provider_album_songs: Fetches songs for an album from a specific provider extension (requires ProviderAccess scope)."""
+        cmd = extensions_pb2.MainCommand(get_provider_album_songs=req)
+        res_val = response if response is not None else extensions_pb2.GetProviderAlbumSongsResponse()
+        res = (
+            (lambda r=res_val: extensions_pb2.MainCommandResponse(get_provider_album_songs=r()))
+            if callable(res_val)
+            else extensions_pb2.MainCommandResponse(get_provider_album_songs=res_val)
+        )
+        self.expect_command(cmd, res, times=times)
+
+    def expect_list_all_accounts(
+        self,
+        req: extensions_pb2.ListAllAccountsRequest,
+        response: extensions_pb2.ListAllAccountsResponse | Callable[[], extensions_pb2.ListAllAccountsResponse] | None = None,
+        times: int = 1,
+    ) -> None:
+        """Expects host call to list_all_accounts: Lists all accounts exposed by active extensions (requires AccountManagement scope)."""
+        cmd = extensions_pb2.MainCommand(list_all_accounts=req)
+        res_val = response if response is not None else extensions_pb2.ListAllAccountsResponse()
+        res = (
+            (lambda r=res_val: extensions_pb2.MainCommandResponse(list_all_accounts=r()))
+            if callable(res_val)
+            else extensions_pb2.MainCommandResponse(list_all_accounts=res_val)
+        )
+        self.expect_command(cmd, res, times=times)
+
+    def expect_start_account_login(
+        self,
+        req: extensions_pb2.StartAccountLoginRequest,
+        response: extensions_pb2.StartAccountLoginResponse | Callable[[], extensions_pb2.StartAccountLoginResponse] | None = None,
+        times: int = 1,
+    ) -> None:
+        """Expects host call to start_account_login: Initiates account login for a provider extension (requires AccountManagement scope)."""
+        cmd = extensions_pb2.MainCommand(start_account_login=req)
+        res_val = response if response is not None else extensions_pb2.StartAccountLoginResponse()
+        res = (
+            (lambda r=res_val: extensions_pb2.MainCommandResponse(start_account_login=r()))
+            if callable(res_val)
+            else extensions_pb2.MainCommandResponse(start_account_login=res_val)
+        )
+        self.expect_command(cmd, res, times=times)
+
+    def expect_perform_account_logout(
+        self,
+        req: extensions_pb2.PerformAccountLogoutRequest,
+        response: extensions_pb2.PerformAccountLogoutResponse | Callable[[], extensions_pb2.PerformAccountLogoutResponse] | None = None,
+        times: int = 1,
+    ) -> None:
+        """Expects host call to perform_account_logout: Logs out of an account for a provider extension (requires AccountManagement scope)."""
+        cmd = extensions_pb2.MainCommand(perform_account_logout=req)
+        res_val = response if response is not None else extensions_pb2.PerformAccountLogoutResponse()
+        res = (
+            (lambda r=res_val: extensions_pb2.MainCommandResponse(perform_account_logout=r()))
+            if callable(res_val)
+            else extensions_pb2.MainCommandResponse(perform_account_logout=res_val)
+        )
+        self.expect_command(cmd, res, times=times)
+
+    def expect_submit_oauth_callback(
+        self,
+        req: extensions_pb2.SubmitOauthCallbackRequest,
+        response: extensions_pb2.SubmitOauthCallbackResponse | Callable[[], extensions_pb2.SubmitOauthCallbackResponse] | None = None,
+        times: int = 1,
+    ) -> None:
+        """Expects host call to submit_oauth_callback: Submits an OAuth callback URL to the host OAuth manager (requires AccountManagement scope)."""
+        cmd = extensions_pb2.MainCommand(submit_oauth_callback=req)
+        res_val = response if response is not None else extensions_pb2.SubmitOauthCallbackResponse()
+        res = (
+            (lambda r=res_val: extensions_pb2.MainCommandResponse(submit_oauth_callback=r()))
+            if callable(res_val)
+            else extensions_pb2.MainCommandResponse(submit_oauth_callback=res_val)
+        )
+        self.expect_command(cmd, res, times=times)
+
+    def expect_list_settings(
+        self,
+        req: extensions_pb2.ListSettingsRequest,
+        response: extensions_pb2.ListSettingsResponse | Callable[[], extensions_pb2.ListSettingsResponse] | None = None,
+        times: int = 1,
+    ) -> None:
+        """Expects host call to list_settings: Lists non-internal built-in and extension settings (requires SettingsControls scope)."""
+        cmd = extensions_pb2.MainCommand(list_settings=req)
+        res_val = response if response is not None else extensions_pb2.ListSettingsResponse()
+        res = (
+            (lambda r=res_val: extensions_pb2.MainCommandResponse(list_settings=r()))
+            if callable(res_val)
+            else extensions_pb2.MainCommandResponse(list_settings=res_val)
+        )
+        self.expect_command(cmd, res, times=times)
+
+    def expect_get_setting(
+        self,
+        req: extensions_pb2.GetSettingRequest,
+        response: extensions_pb2.GetSettingResponse | Callable[[], extensions_pb2.GetSettingResponse] | None = None,
+        times: int = 1,
+    ) -> None:
+        """Expects host call to get_setting: Gets a single non-internal built-in or extension setting (requires SettingsControls scope)."""
+        cmd = extensions_pb2.MainCommand(get_setting=req)
+        res_val = response if response is not None else extensions_pb2.GetSettingResponse()
+        res = (
+            (lambda r=res_val: extensions_pb2.MainCommandResponse(get_setting=r()))
+            if callable(res_val)
+            else extensions_pb2.MainCommandResponse(get_setting=res_val)
+        )
+        self.expect_command(cmd, res, times=times)
+
+    def expect_set_setting(
+        self,
+        req: extensions_pb2.SetSettingRequest,
+        response: extensions_pb2.SetSettingResponse | Callable[[], extensions_pb2.SetSettingResponse] | None = None,
+        times: int = 1,
+    ) -> None:
+        """Expects host call to set_setting: Updates a non-internal built-in or extension setting (requires SettingsControls scope)."""
+        cmd = extensions_pb2.MainCommand(set_setting=req)
+        res_val = response if response is not None else extensions_pb2.SetSettingResponse()
+        res = (
+            (lambda r=res_val: extensions_pb2.MainCommandResponse(set_setting=r()))
+            if callable(res_val)
+            else extensions_pb2.MainCommandResponse(set_setting=res_val)
+        )
+        self.expect_command(cmd, res, times=times)
+
+    def expect_reset_setting(
+        self,
+        req: extensions_pb2.ResetSettingRequest,
+        response: extensions_pb2.ResetSettingResponse | Callable[[], extensions_pb2.ResetSettingResponse] | None = None,
+        times: int = 1,
+    ) -> None:
+        """Expects host call to reset_setting: Resets a non-internal built-in or extension setting to its default (requires SettingsControls scope)."""
+        cmd = extensions_pb2.MainCommand(reset_setting=req)
+        res_val = response if response is not None else extensions_pb2.ResetSettingResponse()
+        res = (
+            (lambda r=res_val: extensions_pb2.MainCommandResponse(reset_setting=r()))
+            if callable(res_val)
+            else extensions_pb2.MainCommandResponse(reset_setting=res_val)
         )
         self.expect_command(cmd, res, times=times)
 
@@ -1175,6 +1916,17 @@ class GeneratedMoounitGuestClient(GeneratedMoounitExpectationClient):
         )
         res = self.send_command(cmd)
         return getattr(res, "song_changed")
+
+    def repeat_mode_changed(
+        self, req: extensions_pb2.RepeatModeChangedRequest | None = None
+    ) -> extensions_pb2.RepeatModeChangedResponse:
+        """Invokes extension method repeat_mode_changed: Notified when the player repeat mode changes."""
+        req = req or extensions_pb2.RepeatModeChangedRequest()
+        cmd = extensions_pb2.ExtensionCommand(
+            package_name=self.package_name, repeat_mode_changed=req
+        )
+        res = self.send_command(cmd)
+        return getattr(res, "repeat_mode_changed")
 
     def song_added(
         self, req: extensions_pb2.SongAddedRequest | None = None

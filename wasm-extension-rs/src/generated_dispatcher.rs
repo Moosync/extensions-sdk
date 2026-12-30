@@ -106,6 +106,10 @@ pub fn handle_command(
                     ext.song_changed(req).map_err(|e| extism_pdk::Error::msg(format!("Error: {:?}", e)))?;
                     Response::SongChanged(SongChangedResponse {})
                 }
+                Event::RepeatModeChanged(req) => {
+                    ext.repeat_mode_changed(req).map_err(|e| extism_pdk::Error::msg(format!("Error: {:?}", e)))?;
+                    Response::RepeatModeChanged(RepeatModeChangedResponse {})
+                }
                 Event::SongAdded(req) => {
                     ext.song_added(req).map_err(|e| extism_pdk::Error::msg(format!("Error: {:?}", e)))?;
                     Response::SongAdded(SongAddedResponse {})

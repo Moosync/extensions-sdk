@@ -42,6 +42,7 @@ rust_library(
         ":serde_json_dep",
         "//protos:extension_service_rs",
         "//protos:extensions_rs",
+        "//protos:player_rs",
         "//protos:preferences_rs",
         "//protos:songs_rs",
         "//protos:themes_rs",

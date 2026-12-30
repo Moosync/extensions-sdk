@@ -22,6 +22,7 @@ py_library(
         "//protos:extension_service_py_proto",
         "//protos:extensions_py_proto",
         "//protos:moosync_python_root",
+        "//protos:player_py_proto",
         "//protos:preferences_py_proto",
         "//protos:songs_py_proto",
         "//protos:themes_py_proto",
@@ -61,6 +62,7 @@ pdoc_dir(
     srcs = glob(["moosync_edk/**/*.py"]) + [
         "extism.py",
         "//protos:extensions_py_proto",
+        "//protos:player_py_proto",
         "//protos:preferences_py_proto",
         "//protos:songs_py_proto",
         "//protos:themes_py_proto",

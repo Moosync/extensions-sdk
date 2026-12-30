@@ -19,6 +19,7 @@ pub use crate::process::spawn_process;
 pub use crate::socket::SocketClient;
 pub use crate::utils::{duration_to_proto, is_online, proto_to_duration, unix_timestamp};
 
+/// Result type returned by Moosync SDK host calls and extension callbacks.
 pub type MoosyncResult<T> = Result<T, MoosyncError>;
 
 /// Implements `moosync_edk::api::Extension` and any listed default provider/event traits for a type.
@@ -32,6 +33,7 @@ macro_rules! impl_default_traits {
     };
 }
 
+/// Guest service trait for `ProviderService` callbacks dispatched by the host.
 #[allow(unused_variables)]
 pub trait Provider {
     /// Resolves playback streaming URL or resource location for a remote track.
@@ -87,6 +89,7 @@ pub trait Provider {
         Err("Not implemented".into())
     }
 }
+/// Guest service trait for `AccountsService` callbacks dispatched by the host.
 #[allow(unused_variables)]
 pub trait Accounts {
     /// Initiates user login or credentials prompt for extension account.
@@ -98,6 +101,7 @@ pub trait Accounts {
         Err("Not implemented".into())
     }
 }
+/// Guest service trait for `ContextMenuService` callbacks dispatched by the host.
 #[allow(unused_variables)]
 pub trait ContextMenu {
     /// Provides custom contextual menu items for a selected song.
@@ -113,6 +117,7 @@ pub trait ContextMenu {
         Err("Not implemented".into())
     }
 }
+/// Guest service trait for `PlayerEventsService` callbacks dispatched by the host.
 #[allow(unused_variables)]
 pub trait PlayerEvents {
     /// Notified when the playback queue order or track list changes.
@@ -135,7 +140,12 @@ pub trait PlayerEvents {
     fn song_changed(&self, req: SongChangedRequest) -> MoosyncResult<()> {
         Ok(())
     }
+    /// Notified when the player repeat mode changes.
+    fn repeat_mode_changed(&self, req: RepeatModeChangedRequest) -> MoosyncResult<()> {
+        Ok(())
+    }
 }
+/// Guest service trait for `DatabaseEventsService` callbacks dispatched by the host.
 #[allow(unused_variables)]
 pub trait DatabaseEvents {
     /// Notified when a new song is added to the host database.
@@ -155,6 +165,7 @@ pub trait DatabaseEvents {
         Ok(())
     }
 }
+/// Guest service trait for `PreferenceEventsService` callbacks dispatched by the host.
 #[allow(unused_variables)]
 pub trait PreferenceEvents {
     /// Notified when an extension preference value is modified by user.
@@ -162,6 +173,7 @@ pub trait PreferenceEvents {
         Ok(())
     }
 }
+/// Guest service trait for `PlayerProviderService` callbacks dispatched by the host.
 #[allow(unused_variables)]
 pub trait PlayerProvider {
     /// Determines whether this player provider is capable of playing the given track.
@@ -202,6 +214,10 @@ pub trait PlayerProvider {
     }
 }
 
+/// Composite trait combining every guest service trait.
+///
+/// Implement every supertrait on your extension struct, then pass it to
+/// [`register_extension`] inside `init`.
 pub trait Extension:
     Provider +
     Accounts +
@@ -1155,6 +1171,786 @@ pub fn get_network_status(req: GetNetworkStatusRequest) -> MoosyncResult<GetNetw
         }
 
         if let Some(main_command_response::Response::GetNetworkStatus(data)) = res.response {
+            return Ok(data);
+        }
+
+        Err(MoosyncError::String("Host returned invalid response".into()))
+    }
+}
+/// Starts or resumes playback (requires PlayerControls scope).
+pub fn play(req: PlayRequest) -> MoosyncResult<PlayResponse> {
+    unsafe {
+        let cmd = MainCommand {
+            command: Some(main_command::Command::Play(req)),
+        };
+        let Prost(res) = raw_host::send_main_command(Prost(cmd))
+            .map_err(|e| MoosyncError::String(e.to_string()))?;
+
+        if let Some(main_command_response::Response::Error(e)) = res.response {
+            return Err(MoosyncError::String(e.message));
+        }
+
+        if let Some(main_command_response::Response::Play(data)) = res.response {
+            return Ok(data);
+        }
+
+        Err(MoosyncError::String("Host returned invalid response".into()))
+    }
+}
+/// Pauses playback (requires PlayerControls scope).
+pub fn pause(req: PauseRequest) -> MoosyncResult<PauseResponse> {
+    unsafe {
+        let cmd = MainCommand {
+            command: Some(main_command::Command::Pause(req)),
+        };
+        let Prost(res) = raw_host::send_main_command(Prost(cmd))
+            .map_err(|e| MoosyncError::String(e.to_string()))?;
+
+        if let Some(main_command_response::Response::Error(e)) = res.response {
+            return Err(MoosyncError::String(e.message));
+        }
+
+        if let Some(main_command_response::Response::Pause(data)) = res.response {
+            return Ok(data);
+        }
+
+        Err(MoosyncError::String("Host returned invalid response".into()))
+    }
+}
+/// Toggles playback between playing and paused (requires PlayerControls scope).
+pub fn play_pause(req: PlayPauseRequest) -> MoosyncResult<PlayPauseResponse> {
+    unsafe {
+        let cmd = MainCommand {
+            command: Some(main_command::Command::PlayPause(req)),
+        };
+        let Prost(res) = raw_host::send_main_command(Prost(cmd))
+            .map_err(|e| MoosyncError::String(e.to_string()))?;
+
+        if let Some(main_command_response::Response::Error(e)) = res.response {
+            return Err(MoosyncError::String(e.message));
+        }
+
+        if let Some(main_command_response::Response::PlayPause(data)) = res.response {
+            return Ok(data);
+        }
+
+        Err(MoosyncError::String("Host returned invalid response".into()))
+    }
+}
+/// Stops playback (requires PlayerControls scope).
+pub fn stop(req: StopRequest) -> MoosyncResult<StopResponse> {
+    unsafe {
+        let cmd = MainCommand {
+            command: Some(main_command::Command::Stop(req)),
+        };
+        let Prost(res) = raw_host::send_main_command(Prost(cmd))
+            .map_err(|e| MoosyncError::String(e.to_string()))?;
+
+        if let Some(main_command_response::Response::Error(e)) = res.response {
+            return Err(MoosyncError::String(e.message));
+        }
+
+        if let Some(main_command_response::Response::Stop(data)) = res.response {
+            return Ok(data);
+        }
+
+        Err(MoosyncError::String("Host returned invalid response".into()))
+    }
+}
+/// Advances to the next song in the queue (requires PlayerControls scope).
+pub fn next_song(req: NextSongRequest) -> MoosyncResult<NextSongResponse> {
+    unsafe {
+        let cmd = MainCommand {
+            command: Some(main_command::Command::NextSong(req)),
+        };
+        let Prost(res) = raw_host::send_main_command(Prost(cmd))
+            .map_err(|e| MoosyncError::String(e.to_string()))?;
+
+        if let Some(main_command_response::Response::Error(e)) = res.response {
+            return Err(MoosyncError::String(e.message));
+        }
+
+        if let Some(main_command_response::Response::NextSong(data)) = res.response {
+            return Ok(data);
+        }
+
+        Err(MoosyncError::String("Host returned invalid response".into()))
+    }
+}
+/// Moves to the previous song in the queue (requires PlayerControls scope).
+pub fn prev_song(req: PrevSongRequest) -> MoosyncResult<PrevSongResponse> {
+    unsafe {
+        let cmd = MainCommand {
+            command: Some(main_command::Command::PrevSong(req)),
+        };
+        let Prost(res) = raw_host::send_main_command(Prost(cmd))
+            .map_err(|e| MoosyncError::String(e.to_string()))?;
+
+        if let Some(main_command_response::Response::Error(e)) = res.response {
+            return Err(MoosyncError::String(e.message));
+        }
+
+        if let Some(main_command_response::Response::PrevSong(data)) = res.response {
+            return Ok(data);
+        }
+
+        Err(MoosyncError::String("Host returned invalid response".into()))
+    }
+}
+/// Seeks playback to the specified position in seconds (requires PlayerControls scope).
+pub fn seek(req: SeekRequest) -> MoosyncResult<SeekResponse> {
+    unsafe {
+        let cmd = MainCommand {
+            command: Some(main_command::Command::Seek(req)),
+        };
+        let Prost(res) = raw_host::send_main_command(Prost(cmd))
+            .map_err(|e| MoosyncError::String(e.to_string()))?;
+
+        if let Some(main_command_response::Response::Error(e)) = res.response {
+            return Err(MoosyncError::String(e.message));
+        }
+
+        if let Some(main_command_response::Response::Seek(data)) = res.response {
+            return Ok(data);
+        }
+
+        Err(MoosyncError::String("Host returned invalid response".into()))
+    }
+}
+/// Sets playback volume from 0 to 100 (requires PlayerControls scope).
+pub fn set_volume(req: SetVolumeRequest) -> MoosyncResult<SetVolumeResponse> {
+    unsafe {
+        let cmd = MainCommand {
+            command: Some(main_command::Command::SetVolume(req)),
+        };
+        let Prost(res) = raw_host::send_main_command(Prost(cmd))
+            .map_err(|e| MoosyncError::String(e.to_string()))?;
+
+        if let Some(main_command_response::Response::Error(e)) = res.response {
+            return Err(MoosyncError::String(e.message));
+        }
+
+        if let Some(main_command_response::Response::SetVolume(data)) = res.response {
+            return Ok(data);
+        }
+
+        Err(MoosyncError::String("Host returned invalid response".into()))
+    }
+}
+/// Gets the current repeat mode (requires PlayerControls scope).
+pub fn get_repeat_mode(req: GetRepeatModeRequest) -> MoosyncResult<GetRepeatModeResponse> {
+    unsafe {
+        let cmd = MainCommand {
+            command: Some(main_command::Command::GetRepeatMode(req)),
+        };
+        let Prost(res) = raw_host::send_main_command(Prost(cmd))
+            .map_err(|e| MoosyncError::String(e.to_string()))?;
+
+        if let Some(main_command_response::Response::Error(e)) = res.response {
+            return Err(MoosyncError::String(e.message));
+        }
+
+        if let Some(main_command_response::Response::GetRepeatMode(data)) = res.response {
+            return Ok(data);
+        }
+
+        Err(MoosyncError::String("Host returned invalid response".into()))
+    }
+}
+/// Sets the current repeat mode (requires PlayerControls scope).
+pub fn set_repeat(req: SetRepeatRequest) -> MoosyncResult<SetRepeatResponse> {
+    unsafe {
+        let cmd = MainCommand {
+            command: Some(main_command::Command::SetRepeat(req)),
+        };
+        let Prost(res) = raw_host::send_main_command(Prost(cmd))
+            .map_err(|e| MoosyncError::String(e.to_string()))?;
+
+        if let Some(main_command_response::Response::Error(e)) = res.response {
+            return Err(MoosyncError::String(e.message));
+        }
+
+        if let Some(main_command_response::Response::SetRepeat(data)) = res.response {
+            return Ok(data);
+        }
+
+        Err(MoosyncError::String("Host returned invalid response".into()))
+    }
+}
+/// Shuffles the current playback queue (requires PlayerControls scope).
+pub fn shuffle_queue(req: ShuffleQueueRequest) -> MoosyncResult<ShuffleQueueResponse> {
+    unsafe {
+        let cmd = MainCommand {
+            command: Some(main_command::Command::ShuffleQueue(req)),
+        };
+        let Prost(res) = raw_host::send_main_command(Prost(cmd))
+            .map_err(|e| MoosyncError::String(e.to_string()))?;
+
+        if let Some(main_command_response::Response::Error(e)) = res.response {
+            return Err(MoosyncError::String(e.message));
+        }
+
+        if let Some(main_command_response::Response::ShuffleQueue(data)) = res.response {
+            return Ok(data);
+        }
+
+        Err(MoosyncError::String("Host returned invalid response".into()))
+    }
+}
+/// Plays the supplied songs immediately, optionally clearing the queue (requires PlayerControls scope).
+pub fn play_song(req: PlaySongRequest) -> MoosyncResult<PlaySongResponse> {
+    unsafe {
+        let cmd = MainCommand {
+            command: Some(main_command::Command::PlaySong(req)),
+        };
+        let Prost(res) = raw_host::send_main_command(Prost(cmd))
+            .map_err(|e| MoosyncError::String(e.to_string()))?;
+
+        if let Some(main_command_response::Response::Error(e)) = res.response {
+            return Err(MoosyncError::String(e.message));
+        }
+
+        if let Some(main_command_response::Response::PlaySong(data)) = res.response {
+            return Ok(data);
+        }
+
+        Err(MoosyncError::String("Host returned invalid response".into()))
+    }
+}
+/// Appends songs to the end of the playback queue (requires PlayerControls scope).
+pub fn add_to_queue(req: AddToQueueRequest) -> MoosyncResult<AddToQueueResponse> {
+    unsafe {
+        let cmd = MainCommand {
+            command: Some(main_command::Command::AddToQueue(req)),
+        };
+        let Prost(res) = raw_host::send_main_command(Prost(cmd))
+            .map_err(|e| MoosyncError::String(e.to_string()))?;
+
+        if let Some(main_command_response::Response::Error(e)) = res.response {
+            return Err(MoosyncError::String(e.message));
+        }
+
+        if let Some(main_command_response::Response::AddToQueue(data)) = res.response {
+            return Ok(data);
+        }
+
+        Err(MoosyncError::String("Host returned invalid response".into()))
+    }
+}
+/// Inserts songs to play immediately after the current track (requires PlayerControls scope).
+pub fn add_to_queue_next(req: AddToQueueNextRequest) -> MoosyncResult<AddToQueueNextResponse> {
+    unsafe {
+        let cmd = MainCommand {
+            command: Some(main_command::Command::AddToQueueNext(req)),
+        };
+        let Prost(res) = raw_host::send_main_command(Prost(cmd))
+            .map_err(|e| MoosyncError::String(e.to_string()))?;
+
+        if let Some(main_command_response::Response::Error(e)) = res.response {
+            return Err(MoosyncError::String(e.message));
+        }
+
+        if let Some(main_command_response::Response::AddToQueueNext(data)) = res.response {
+            return Ok(data);
+        }
+
+        Err(MoosyncError::String("Host returned invalid response".into()))
+    }
+}
+/// Removes the item at the given queue index (requires PlayerControls scope).
+pub fn remove_from_queue(req: RemoveFromQueueRequest) -> MoosyncResult<RemoveFromQueueResponse> {
+    unsafe {
+        let cmd = MainCommand {
+            command: Some(main_command::Command::RemoveFromQueue(req)),
+        };
+        let Prost(res) = raw_host::send_main_command(Prost(cmd))
+            .map_err(|e| MoosyncError::String(e.to_string()))?;
+
+        if let Some(main_command_response::Response::Error(e)) = res.response {
+            return Err(MoosyncError::String(e.message));
+        }
+
+        if let Some(main_command_response::Response::RemoveFromQueue(data)) = res.response {
+            return Ok(data);
+        }
+
+        Err(MoosyncError::String("Host returned invalid response".into()))
+    }
+}
+/// Moves a queue item from one index to another (requires PlayerControls scope).
+pub fn move_queue_item(req: MoveQueueItemRequest) -> MoosyncResult<MoveQueueItemResponse> {
+    unsafe {
+        let cmd = MainCommand {
+            command: Some(main_command::Command::MoveQueueItem(req)),
+        };
+        let Prost(res) = raw_host::send_main_command(Prost(cmd))
+            .map_err(|e| MoosyncError::String(e.to_string()))?;
+
+        if let Some(main_command_response::Response::Error(e)) = res.response {
+            return Err(MoosyncError::String(e.message));
+        }
+
+        if let Some(main_command_response::Response::MoveQueueItem(data)) = res.response {
+            return Ok(data);
+        }
+
+        Err(MoosyncError::String("Host returned invalid response".into()))
+    }
+}
+/// Clears all items from the playback queue (requires PlayerControls scope).
+pub fn clear_queue(req: ClearQueueRequest) -> MoosyncResult<ClearQueueResponse> {
+    unsafe {
+        let cmd = MainCommand {
+            command: Some(main_command::Command::ClearQueue(req)),
+        };
+        let Prost(res) = raw_host::send_main_command(Prost(cmd))
+            .map_err(|e| MoosyncError::String(e.to_string()))?;
+
+        if let Some(main_command_response::Response::Error(e)) = res.response {
+            return Err(MoosyncError::String(e.message));
+        }
+
+        if let Some(main_command_response::Response::ClearQueue(data)) = res.response {
+            return Ok(data);
+        }
+
+        Err(MoosyncError::String("Host returned invalid response".into()))
+    }
+}
+/// Starts playing the item at the specified queue index (requires PlayerControls scope).
+pub fn play_queue_index(req: PlayQueueIndexRequest) -> MoosyncResult<PlayQueueIndexResponse> {
+    unsafe {
+        let cmd = MainCommand {
+            command: Some(main_command::Command::PlayQueueIndex(req)),
+        };
+        let Prost(res) = raw_host::send_main_command(Prost(cmd))
+            .map_err(|e| MoosyncError::String(e.to_string()))?;
+
+        if let Some(main_command_response::Response::Error(e)) = res.response {
+            return Err(MoosyncError::String(e.message));
+        }
+
+        if let Some(main_command_response::Response::PlayQueueIndex(data)) = res.response {
+            return Ok(data);
+        }
+
+        Err(MoosyncError::String("Host returned invalid response".into()))
+    }
+}
+/// Deletes a playlist from the host database (requires LibraryControls scope).
+pub fn delete_playlist(req: DeletePlaylistRequest) -> MoosyncResult<DeletePlaylistResponse> {
+    unsafe {
+        let cmd = MainCommand {
+            command: Some(main_command::Command::DeletePlaylist(req)),
+        };
+        let Prost(res) = raw_host::send_main_command(Prost(cmd))
+            .map_err(|e| MoosyncError::String(e.to_string()))?;
+
+        if let Some(main_command_response::Response::Error(e)) = res.response {
+            return Err(MoosyncError::String(e.message));
+        }
+
+        if let Some(main_command_response::Response::DeletePlaylist(data)) = res.response {
+            return Ok(data);
+        }
+
+        Err(MoosyncError::String("Host returned invalid response".into()))
+    }
+}
+/// Renames an existing playlist in the host database (requires LibraryControls scope).
+pub fn rename_playlist(req: RenamePlaylistRequest) -> MoosyncResult<RenamePlaylistResponse> {
+    unsafe {
+        let cmd = MainCommand {
+            command: Some(main_command::Command::RenamePlaylist(req)),
+        };
+        let Prost(res) = raw_host::send_main_command(Prost(cmd))
+            .map_err(|e| MoosyncError::String(e.to_string()))?;
+
+        if let Some(main_command_response::Response::Error(e)) = res.response {
+            return Err(MoosyncError::String(e.message));
+        }
+
+        if let Some(main_command_response::Response::RenamePlaylist(data)) = res.response {
+            return Ok(data);
+        }
+
+        Err(MoosyncError::String("Host returned invalid response".into()))
+    }
+}
+/// Removes songs from a playlist in the host database (requires LibraryControls scope).
+pub fn remove_from_playlist(req: RemoveFromPlaylistRequest) -> MoosyncResult<RemoveFromPlaylistResponse> {
+    unsafe {
+        let cmd = MainCommand {
+            command: Some(main_command::Command::RemoveFromPlaylist(req)),
+        };
+        let Prost(res) = raw_host::send_main_command(Prost(cmd))
+            .map_err(|e| MoosyncError::String(e.to_string()))?;
+
+        if let Some(main_command_response::Response::Error(e)) = res.response {
+            return Err(MoosyncError::String(e.message));
+        }
+
+        if let Some(main_command_response::Response::RemoveFromPlaylist(data)) = res.response {
+            return Ok(data);
+        }
+
+        Err(MoosyncError::String("Host returned invalid response".into()))
+    }
+}
+/// Triggers a local library scan (requires LibraryControls scope).
+pub fn trigger_scan(req: TriggerScanRequest) -> MoosyncResult<TriggerScanResponse> {
+    unsafe {
+        let cmd = MainCommand {
+            command: Some(main_command::Command::TriggerScan(req)),
+        };
+        let Prost(res) = raw_host::send_main_command(Prost(cmd))
+            .map_err(|e| MoosyncError::String(e.to_string()))?;
+
+        if let Some(main_command_response::Response::Error(e)) = res.response {
+            return Err(MoosyncError::String(e.message));
+        }
+
+        if let Some(main_command_response::Response::TriggerScan(data)) = res.response {
+            return Ok(data);
+        }
+
+        Err(MoosyncError::String("Host returned invalid response".into()))
+    }
+}
+/// Lists active extensions and their provider status (requires ProviderAccess scope).
+pub fn list_providers(req: ListProvidersRequest) -> MoosyncResult<ListProvidersResponse> {
+    unsafe {
+        let cmd = MainCommand {
+            command: Some(main_command::Command::ListProviders(req)),
+        };
+        let Prost(res) = raw_host::send_main_command(Prost(cmd))
+            .map_err(|e| MoosyncError::String(e.to_string()))?;
+
+        if let Some(main_command_response::Response::Error(e)) = res.response {
+            return Err(MoosyncError::String(e.message));
+        }
+
+        if let Some(main_command_response::Response::ListProviders(data)) = res.response {
+            return Ok(data);
+        }
+
+        Err(MoosyncError::String("Host returned invalid response".into()))
+    }
+}
+/// Searches across active search providers (requires ProviderAccess scope).
+pub fn search_providers(req: SearchProvidersRequest) -> MoosyncResult<SearchProvidersResponse> {
+    unsafe {
+        let cmd = MainCommand {
+            command: Some(main_command::Command::SearchProviders(req)),
+        };
+        let Prost(res) = raw_host::send_main_command(Prost(cmd))
+            .map_err(|e| MoosyncError::String(e.to_string()))?;
+
+        if let Some(main_command_response::Response::Error(e)) = res.response {
+            return Err(MoosyncError::String(e.message));
+        }
+
+        if let Some(main_command_response::Response::SearchProviders(data)) = res.response {
+            return Ok(data);
+        }
+
+        Err(MoosyncError::String("Host returned invalid response".into()))
+    }
+}
+/// Fetches playlists from a specific provider extension (requires ProviderAccess scope).
+pub fn get_provider_playlists(req: GetProviderPlaylistsRequest) -> MoosyncResult<GetProviderPlaylistsResponse> {
+    unsafe {
+        let cmd = MainCommand {
+            command: Some(main_command::Command::GetProviderPlaylists(req)),
+        };
+        let Prost(res) = raw_host::send_main_command(Prost(cmd))
+            .map_err(|e| MoosyncError::String(e.to_string()))?;
+
+        if let Some(main_command_response::Response::Error(e)) = res.response {
+            return Err(MoosyncError::String(e.message));
+        }
+
+        if let Some(main_command_response::Response::GetProviderPlaylists(data)) = res.response {
+            return Ok(data);
+        }
+
+        Err(MoosyncError::String("Host returned invalid response".into()))
+    }
+}
+/// Fetches playlist tracks from a specific provider extension (requires ProviderAccess scope).
+pub fn get_provider_playlist_content(req: GetProviderPlaylistContentRequest) -> MoosyncResult<GetProviderPlaylistContentResponse> {
+    unsafe {
+        let cmd = MainCommand {
+            command: Some(main_command::Command::GetProviderPlaylistContent(req)),
+        };
+        let Prost(res) = raw_host::send_main_command(Prost(cmd))
+            .map_err(|e| MoosyncError::String(e.to_string()))?;
+
+        if let Some(main_command_response::Response::Error(e)) = res.response {
+            return Err(MoosyncError::String(e.message));
+        }
+
+        if let Some(main_command_response::Response::GetProviderPlaylistContent(data)) = res.response {
+            return Ok(data);
+        }
+
+        Err(MoosyncError::String("Host returned invalid response".into()))
+    }
+}
+/// Fetches playback details for a song from a provider extension (requires ProviderAccess scope).
+pub fn get_provider_playback_details(req: GetProviderPlaybackDetailsRequest) -> MoosyncResult<GetProviderPlaybackDetailsResponse> {
+    unsafe {
+        let cmd = MainCommand {
+            command: Some(main_command::Command::GetProviderPlaybackDetails(req)),
+        };
+        let Prost(res) = raw_host::send_main_command(Prost(cmd))
+            .map_err(|e| MoosyncError::String(e.to_string()))?;
+
+        if let Some(main_command_response::Response::Error(e)) = res.response {
+            return Err(MoosyncError::String(e.message));
+        }
+
+        if let Some(main_command_response::Response::GetProviderPlaybackDetails(data)) = res.response {
+            return Ok(data);
+        }
+
+        Err(MoosyncError::String("Host returned invalid response".into()))
+    }
+}
+/// Fetches song recommendations from one or all providers (requires ProviderAccess scope).
+pub fn get_provider_recommendations(req: GetProviderRecommendationsRequest) -> MoosyncResult<GetProviderRecommendationsResponse> {
+    unsafe {
+        let cmd = MainCommand {
+            command: Some(main_command::Command::GetProviderRecommendations(req)),
+        };
+        let Prost(res) = raw_host::send_main_command(Prost(cmd))
+            .map_err(|e| MoosyncError::String(e.to_string()))?;
+
+        if let Some(main_command_response::Response::Error(e)) = res.response {
+            return Err(MoosyncError::String(e.message));
+        }
+
+        if let Some(main_command_response::Response::GetProviderRecommendations(data)) = res.response {
+            return Ok(data);
+        }
+
+        Err(MoosyncError::String("Host returned invalid response".into()))
+    }
+}
+/// Fetches lyrics for a song from one or all providers (requires ProviderAccess scope).
+pub fn get_provider_lyrics(req: GetProviderLyricsRequest) -> MoosyncResult<GetProviderLyricsResponse> {
+    unsafe {
+        let cmd = MainCommand {
+            command: Some(main_command::Command::GetProviderLyrics(req)),
+        };
+        let Prost(res) = raw_host::send_main_command(Prost(cmd))
+            .map_err(|e| MoosyncError::String(e.to_string()))?;
+
+        if let Some(main_command_response::Response::Error(e)) = res.response {
+            return Err(MoosyncError::String(e.message));
+        }
+
+        if let Some(main_command_response::Response::GetProviderLyrics(data)) = res.response {
+            return Ok(data);
+        }
+
+        Err(MoosyncError::String("Host returned invalid response".into()))
+    }
+}
+/// Fetches songs for an artist from a specific provider extension (requires ProviderAccess scope).
+pub fn get_provider_artist_songs(req: GetProviderArtistSongsRequest) -> MoosyncResult<GetProviderArtistSongsResponse> {
+    unsafe {
+        let cmd = MainCommand {
+            command: Some(main_command::Command::GetProviderArtistSongs(req)),
+        };
+        let Prost(res) = raw_host::send_main_command(Prost(cmd))
+            .map_err(|e| MoosyncError::String(e.to_string()))?;
+
+        if let Some(main_command_response::Response::Error(e)) = res.response {
+            return Err(MoosyncError::String(e.message));
+        }
+
+        if let Some(main_command_response::Response::GetProviderArtistSongs(data)) = res.response {
+            return Ok(data);
+        }
+
+        Err(MoosyncError::String("Host returned invalid response".into()))
+    }
+}
+/// Fetches songs for an album from a specific provider extension (requires ProviderAccess scope).
+pub fn get_provider_album_songs(req: GetProviderAlbumSongsRequest) -> MoosyncResult<GetProviderAlbumSongsResponse> {
+    unsafe {
+        let cmd = MainCommand {
+            command: Some(main_command::Command::GetProviderAlbumSongs(req)),
+        };
+        let Prost(res) = raw_host::send_main_command(Prost(cmd))
+            .map_err(|e| MoosyncError::String(e.to_string()))?;
+
+        if let Some(main_command_response::Response::Error(e)) = res.response {
+            return Err(MoosyncError::String(e.message));
+        }
+
+        if let Some(main_command_response::Response::GetProviderAlbumSongs(data)) = res.response {
+            return Ok(data);
+        }
+
+        Err(MoosyncError::String("Host returned invalid response".into()))
+    }
+}
+/// Lists all accounts exposed by active extensions (requires AccountManagement scope).
+pub fn list_all_accounts(req: ListAllAccountsRequest) -> MoosyncResult<ListAllAccountsResponse> {
+    unsafe {
+        let cmd = MainCommand {
+            command: Some(main_command::Command::ListAllAccounts(req)),
+        };
+        let Prost(res) = raw_host::send_main_command(Prost(cmd))
+            .map_err(|e| MoosyncError::String(e.to_string()))?;
+
+        if let Some(main_command_response::Response::Error(e)) = res.response {
+            return Err(MoosyncError::String(e.message));
+        }
+
+        if let Some(main_command_response::Response::ListAllAccounts(data)) = res.response {
+            return Ok(data);
+        }
+
+        Err(MoosyncError::String("Host returned invalid response".into()))
+    }
+}
+/// Initiates account login for a provider extension (requires AccountManagement scope).
+pub fn start_account_login(req: StartAccountLoginRequest) -> MoosyncResult<StartAccountLoginResponse> {
+    unsafe {
+        let cmd = MainCommand {
+            command: Some(main_command::Command::StartAccountLogin(req)),
+        };
+        let Prost(res) = raw_host::send_main_command(Prost(cmd))
+            .map_err(|e| MoosyncError::String(e.to_string()))?;
+
+        if let Some(main_command_response::Response::Error(e)) = res.response {
+            return Err(MoosyncError::String(e.message));
+        }
+
+        if let Some(main_command_response::Response::StartAccountLogin(data)) = res.response {
+            return Ok(data);
+        }
+
+        Err(MoosyncError::String("Host returned invalid response".into()))
+    }
+}
+/// Logs out of an account for a provider extension (requires AccountManagement scope).
+pub fn perform_account_logout(req: PerformAccountLogoutRequest) -> MoosyncResult<PerformAccountLogoutResponse> {
+    unsafe {
+        let cmd = MainCommand {
+            command: Some(main_command::Command::PerformAccountLogout(req)),
+        };
+        let Prost(res) = raw_host::send_main_command(Prost(cmd))
+            .map_err(|e| MoosyncError::String(e.to_string()))?;
+
+        if let Some(main_command_response::Response::Error(e)) = res.response {
+            return Err(MoosyncError::String(e.message));
+        }
+
+        if let Some(main_command_response::Response::PerformAccountLogout(data)) = res.response {
+            return Ok(data);
+        }
+
+        Err(MoosyncError::String("Host returned invalid response".into()))
+    }
+}
+/// Submits an OAuth callback URL to the host OAuth manager (requires AccountManagement scope).
+pub fn submit_oauth_callback(req: SubmitOauthCallbackRequest) -> MoosyncResult<SubmitOauthCallbackResponse> {
+    unsafe {
+        let cmd = MainCommand {
+            command: Some(main_command::Command::SubmitOauthCallback(req)),
+        };
+        let Prost(res) = raw_host::send_main_command(Prost(cmd))
+            .map_err(|e| MoosyncError::String(e.to_string()))?;
+
+        if let Some(main_command_response::Response::Error(e)) = res.response {
+            return Err(MoosyncError::String(e.message));
+        }
+
+        if let Some(main_command_response::Response::SubmitOauthCallback(data)) = res.response {
+            return Ok(data);
+        }
+
+        Err(MoosyncError::String("Host returned invalid response".into()))
+    }
+}
+/// Lists non-internal built-in and extension settings (requires SettingsControls scope).
+pub fn list_settings(req: ListSettingsRequest) -> MoosyncResult<ListSettingsResponse> {
+    unsafe {
+        let cmd = MainCommand {
+            command: Some(main_command::Command::ListSettings(req)),
+        };
+        let Prost(res) = raw_host::send_main_command(Prost(cmd))
+            .map_err(|e| MoosyncError::String(e.to_string()))?;
+
+        if let Some(main_command_response::Response::Error(e)) = res.response {
+            return Err(MoosyncError::String(e.message));
+        }
+
+        if let Some(main_command_response::Response::ListSettings(data)) = res.response {
+            return Ok(data);
+        }
+
+        Err(MoosyncError::String("Host returned invalid response".into()))
+    }
+}
+/// Gets a single non-internal built-in or extension setting (requires SettingsControls scope).
+pub fn get_setting(req: GetSettingRequest) -> MoosyncResult<GetSettingResponse> {
+    unsafe {
+        let cmd = MainCommand {
+            command: Some(main_command::Command::GetSetting(req)),
+        };
+        let Prost(res) = raw_host::send_main_command(Prost(cmd))
+            .map_err(|e| MoosyncError::String(e.to_string()))?;
+
+        if let Some(main_command_response::Response::Error(e)) = res.response {
+            return Err(MoosyncError::String(e.message));
+        }
+
+        if let Some(main_command_response::Response::GetSetting(data)) = res.response {
+            return Ok(data);
+        }
+
+        Err(MoosyncError::String("Host returned invalid response".into()))
+    }
+}
+/// Updates a non-internal built-in or extension setting (requires SettingsControls scope).
+pub fn set_setting(req: SetSettingRequest) -> MoosyncResult<SetSettingResponse> {
+    unsafe {
+        let cmd = MainCommand {
+            command: Some(main_command::Command::SetSetting(req)),
+        };
+        let Prost(res) = raw_host::send_main_command(Prost(cmd))
+            .map_err(|e| MoosyncError::String(e.to_string()))?;
+
+        if let Some(main_command_response::Response::Error(e)) = res.response {
+            return Err(MoosyncError::String(e.message));
+        }
+
+        if let Some(main_command_response::Response::SetSetting(data)) = res.response {
+            return Ok(data);
+        }
+
+        Err(MoosyncError::String("Host returned invalid response".into()))
+    }
+}
+/// Resets a non-internal built-in or extension setting to its default (requires SettingsControls scope).
+pub fn reset_setting(req: ResetSettingRequest) -> MoosyncResult<ResetSettingResponse> {
+    unsafe {
+        let cmd = MainCommand {
+            command: Some(main_command::Command::ResetSetting(req)),
+        };
+        let Prost(res) = raw_host::send_main_command(Prost(cmd))
+            .map_err(|e| MoosyncError::String(e.to_string()))?;
+
+        if let Some(main_command_response::Response::Error(e)) = res.response {
+            return Err(MoosyncError::String(e.message));
+        }
+
+        if let Some(main_command_response::Response::ResetSetting(data)) = res.response {
             return Ok(data);
         }
 

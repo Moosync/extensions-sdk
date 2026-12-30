@@ -23,4 +23,9 @@ PROVIDER_SCOPES = struct(
     COVER_ART = "cover_art",
     PLAYER_PROVIDER = "player_provider",
     ANALYTICS = "analytics",
+    PLAYER_CONTROLS = "player_controls",
+    LIBRARY_CONTROLS = "library_controls",
+    PROVIDER_ACCESS = "provider_access",
+    ACCOUNT_MANAGEMENT = "account_management",
+    SETTINGS_CONTROLS = "settings_controls",
 )

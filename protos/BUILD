@@ -49,6 +49,12 @@ alias(
 )
 
 alias(
+    name = "player_proto",
+    actual = "@moosync//core/types/protos:player_proto",
+    visibility = ["//visibility:public"],
+)
+
+alias(
     name = "extensions_proto",
     actual = "@moosync//core/types/protos:extensions_proto",
     visibility = ["//visibility:public"],
@@ -114,6 +120,12 @@ alias(
     visibility = ["//visibility:public"],
 )
 
+alias(
+    name = "player_rs",
+    actual = "@moosync//core/types/protos:player_rs",
+    visibility = ["//visibility:public"],
+)
+
 go_proto_library(
     name = "preferences_go_proto",
     importpath = "github.com/moosync/moosync/types/preferences",
@@ -137,11 +149,20 @@ go_proto_library(
 )
 
 go_proto_library(
+    name = "player_go_proto",
+    importpath = "github.com/moosync/moosync/types/player",
+    protos = [":player_proto"],
+    visibility = ["//visibility:public"],
+    deps = [":songs_go_proto"],
+)
+
+go_proto_library(
     name = "extensions_go_proto",
     importpath = "github.com/moosync/moosync/types/extensions",
     protos = [":extensions_proto"],
     visibility = ["//visibility:public"],
     deps = [
+        ":player_go_proto",
         ":preferences_go_proto",
         ":songs_go_proto",
         ":ui_go_proto",
@@ -155,6 +176,7 @@ go_proto_library(
     visibility = ["//visibility:public"],
     deps = [
         ":extensions_go_proto",
+        ":player_go_proto",
         ":preferences_go_proto",
         ":songs_go_proto",
     ],
@@ -202,4 +224,10 @@ py_proto_library(
     name = "themes_py_proto",
     visibility = ["//visibility:public"],
     deps = [":themes_proto"],
+)
+
+py_proto_library(
+    name = "player_py_proto",
+    visibility = ["//visibility:public"],
+    deps = [":player_proto"],
 )

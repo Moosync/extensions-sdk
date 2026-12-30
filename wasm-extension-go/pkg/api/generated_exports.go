@@ -393,6 +393,22 @@ func handle_extension_command() int32 {
 			pdk.SetError(errors.New("Not implemented"))
 			return 1
 		}
+	case *extensions.ExtensionCommand_RepeatModeChanged:
+		if h, ok := extension.(interface {
+			RepeatModeChanged(req *extensions.RepeatModeChangedRequest) error
+		}); ok {
+			err := h.RepeatModeChanged(e.RepeatModeChanged)
+			if err != nil {
+				pdk.SetError(err)
+				return 1
+			}
+			resp.Response = &extensions.ExtensionCommandResponse_RepeatModeChanged{
+				RepeatModeChanged: &extensions.RepeatModeChangedResponse{},
+			}
+		} else {
+			pdk.SetError(errors.New("Not implemented"))
+			return 1
+		}
 	case *extensions.ExtensionCommand_SongAdded:
 		if h, ok := extension.(interface {
 			SongAdded(req *extensions.SongAddedRequest) error

@@ -50,6 +50,8 @@ import {
   PlayerStateChangedResponse,
   SongChangedRequest,
   SongChangedResponse,
+  RepeatModeChangedRequest,
+  RepeatModeChangedResponse,
   SongAddedRequest,
   SongAddedResponse,
   SongRemovedRequest,
@@ -340,6 +342,10 @@ export interface PlayerEvents {
    * Notified when the currently playing track changes.
    */
   songChanged?(req: SongChangedRequest): Promise<void> | void;
+  /**
+   * Notified when the player repeat mode changes.
+   */
+  repeatModeChanged?(req: RepeatModeChangedRequest): Promise<void> | void;
 }
 
 /**
@@ -380,6 +386,13 @@ export interface PlayerEventsEvents {
   "songChanged": {
     req: SongChangedRequest;
     resp: SongChangedResponse;
+  };
+  /**
+   * Notified when the player repeat mode changes.
+   */
+  "repeatModeChanged": {
+    req: RepeatModeChangedRequest;
+    resp: RepeatModeChangedResponse;
   };
 }
 
