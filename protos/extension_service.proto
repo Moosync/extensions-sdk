@@ -266,6 +266,9 @@ service ExtensionHostService {
   // Starts playing the item at the specified queue index (requires PlayerControls scope).
   rpc PlayQueueIndex(PlayQueueIndexRequest) returns (PlayQueueIndexResponse);
 
+  // Schedules songs for background preload and audio caching (requires PlayerControls scope).
+  rpc PreloadSongs(PreloadSongsRequest) returns (PreloadSongsResponse);
+
   // Deletes a playlist from the host database (requires LibraryControls scope).
   rpc DeletePlaylist(DeletePlaylistRequest) returns (DeletePlaylistResponse);
 
@@ -351,6 +354,9 @@ service ProviderService {
 
   // Fetches recommended tracks based on listening history or seed items.
   rpc RequestedRecommendations(RequestedRecommendationsRequest) returns (RequestedRecommendationsResponse);
+
+  // Generates tracks dynamically for a smart playlist configuration.
+  rpc RequestedSmartPlaylist(RequestedSmartPlaylistRequest) returns (RequestedSmartPlaylistResponse);
 
   // Fetches full song metadata for a provider-specific track ID.
   rpc RequestedSongFromId(RequestedSongFromIdRequest) returns (RequestedSongFromIdResponse);

@@ -214,6 +214,9 @@ MAIN_COMMAND_DEFAULT_RESPONSES: dict[str, Callable[[], extensions_pb2.MainComman
     "play_queue_index": lambda: extensions_pb2.MainCommandResponse(
         play_queue_index=extensions_pb2.PlayQueueIndexResponse()
     ),
+    "preload_songs": lambda: extensions_pb2.MainCommandResponse(
+        preload_songs=extensions_pb2.PreloadSongsResponse()
+    ),
     "delete_playlist": lambda: extensions_pb2.MainCommandResponse(
         delete_playlist=extensions_pb2.DeletePlaylistResponse()
     ),
@@ -1323,6 +1326,22 @@ class GeneratedMoounitExpectationClient:
         )
         self.expect_command(cmd, res, times=times)
 
+    def expect_preload_songs(
+        self,
+        req: extensions_pb2.PreloadSongsRequest,
+        response: extensions_pb2.PreloadSongsResponse | Callable[[], extensions_pb2.PreloadSongsResponse] | None = None,
+        times: int = 1,
+    ) -> None:
+        """Expects host call to preload_songs: Schedules songs for background preload and audio caching (requires PlayerControls scope)."""
+        cmd = extensions_pb2.MainCommand(preload_songs=req)
+        res_val = response if response is not None else extensions_pb2.PreloadSongsResponse()
+        res = (
+            (lambda r=res_val: extensions_pb2.MainCommandResponse(preload_songs=r()))
+            if callable(res_val)
+            else extensions_pb2.MainCommandResponse(preload_songs=res_val)
+        )
+        self.expect_command(cmd, res, times=times)
+
     def expect_delete_playlist(
         self,
         req: extensions_pb2.DeletePlaylistRequest,
@@ -1740,6 +1759,17 @@ class GeneratedMoounitGuestClient(GeneratedMoounitExpectationClient):
         )
         res = self.send_command(cmd)
         return getattr(res, "requested_recommendations")
+
+    def requested_smart_playlist(
+        self, req: extensions_pb2.RequestedSmartPlaylistRequest | None = None
+    ) -> extensions_pb2.RequestedSmartPlaylistResponse:
+        """Invokes extension method requested_smart_playlist: Generates tracks dynamically for a smart playlist configuration."""
+        req = req or extensions_pb2.RequestedSmartPlaylistRequest()
+        cmd = extensions_pb2.ExtensionCommand(
+            package_name=self.package_name, requested_smart_playlist=req
+        )
+        res = self.send_command(cmd)
+        return getattr(res, "requested_smart_playlist")
 
     def requested_song_from_id(
         self, req: extensions_pb2.RequestedSongFromIdRequest | None = None

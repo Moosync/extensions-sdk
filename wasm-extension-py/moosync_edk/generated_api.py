@@ -28,6 +28,9 @@ class Provider(ABC):
     def requested_recommendations(self, req: extensions_pb2.RequestedRecommendationsRequest) -> extensions_pb2.RequestedRecommendationsResponse:
         """Fetches recommended tracks based on listening history or seed items."""
         raise NotImplementedError("requested_recommendations not implemented")
+    def requested_smart_playlist(self, req: extensions_pb2.RequestedSmartPlaylistRequest) -> extensions_pb2.RequestedSmartPlaylistResponse:
+        """Generates tracks dynamically for a smart playlist configuration."""
+        raise NotImplementedError("requested_smart_playlist not implemented")
     def requested_song_from_id(self, req: extensions_pb2.RequestedSongFromIdRequest) -> extensions_pb2.RequestedSongFromIdResponse:
         """Fetches full song metadata for a provider-specific track ID."""
         raise NotImplementedError("requested_song_from_id not implemented")
@@ -985,6 +988,19 @@ def play_queue_index(req: extensions_pb2.PlayQueueIndexRequest | None = None) ->
     if which == "play_queue_index":
         return getattr(res, "play_queue_index")
     raise RuntimeError(f"Unexpected response variant: {which}")
+def preload_songs(req: extensions_pb2.PreloadSongsRequest | None = None) -> extensions_pb2.PreloadSongsResponse:
+    """Schedules songs for background preload and audio caching (requires PlayerControls scope)."""
+    if req is None:
+        req = extensions_pb2.PreloadSongsRequest()
+    cmd = extensions_pb2.MainCommand()
+    getattr(cmd, "preload_songs").CopyFrom(req)
+    res = send_main_command(cmd)
+    which = res.WhichOneof("response")
+    if which == "error":
+        raise RuntimeError(f"Host error: {res.error.message}")
+    if which == "preload_songs":
+        return getattr(res, "preload_songs")
+    raise RuntimeError(f"Unexpected response variant: {which}")
 def delete_playlist(req: extensions_pb2.DeletePlaylistRequest | None = None) -> extensions_pb2.DeletePlaylistResponse:
     """Deletes a playlist from the host database (requires LibraryControls scope)."""
     if req is None:
@@ -1457,6 +1473,9 @@ class ExtensionApi:
     def play_queue_index(self, req: extensions_pb2.PlayQueueIndexRequest | None = None) -> extensions_pb2.PlayQueueIndexResponse:
         """Starts playing the item at the specified queue index (requires PlayerControls scope)."""
         return play_queue_index(req)
+    def preload_songs(self, req: extensions_pb2.PreloadSongsRequest | None = None) -> extensions_pb2.PreloadSongsResponse:
+        """Schedules songs for background preload and audio caching (requires PlayerControls scope)."""
+        return preload_songs(req)
     def delete_playlist(self, req: extensions_pb2.DeletePlaylistRequest | None = None) -> extensions_pb2.DeletePlaylistResponse:
         """Deletes a playlist from the host database (requires LibraryControls scope)."""
         return delete_playlist(req)

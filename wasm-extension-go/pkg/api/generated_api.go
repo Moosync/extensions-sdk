@@ -25,6 +25,8 @@ type Provider interface {
 	RequestedAlbumSongs(req *extensions.RequestedAlbumSongsRequest) (*extensions.RequestedAlbumSongsResponse, error)
  // RequestedRecommendations Fetches recommended tracks based on listening history or seed items.
 	RequestedRecommendations(req *extensions.RequestedRecommendationsRequest) (*extensions.RequestedRecommendationsResponse, error)
+ // RequestedSmartPlaylist Generates tracks dynamically for a smart playlist configuration.
+	RequestedSmartPlaylist(req *extensions.RequestedSmartPlaylistRequest) (*extensions.RequestedSmartPlaylistResponse, error)
  // RequestedSongFromId Fetches full song metadata for a provider-specific track ID.
 	RequestedSongFromId(req *extensions.RequestedSongFromIdRequest) (*extensions.RequestedSongFromIdResponse, error)
  // PlaybackDetailsRequested Fetches detailed playback streaming information (URL, duration, keys).
@@ -1144,6 +1146,22 @@ func PlayQueueIndex(req *extensions.PlayQueueIndexRequest) (*extensions.PlayQueu
 	}
 	if v, ok := res.Response.(*extensions.MainCommandResponse_PlayQueueIndex); ok {
 		return v.PlayQueueIndex, nil
+	}
+	return nil, errors.New("Invalid response type from host")
+}
+// PreloadSongs Schedules songs for background preload and audio caching (requires PlayerControls scope).
+func PreloadSongs(req *extensions.PreloadSongsRequest) (*extensions.PreloadSongsResponse, error) {
+	cmd := &extensions.MainCommand{
+		Command: &extensions.MainCommand_PreloadSongs{
+			PreloadSongs: req,
+		},
+	}
+	res, err := DispatchMainCommand(cmd)
+	if err != nil {
+		return nil, err
+	}
+	if v, ok := res.Response.(*extensions.MainCommandResponse_PreloadSongs); ok {
+		return v.PreloadSongs, nil
 	}
 	return nil, errors.New("Invalid response type from host")
 }

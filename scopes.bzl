@@ -28,4 +28,5 @@ PROVIDER_SCOPES = struct(
     PROVIDER_ACCESS = "provider_access",
     ACCOUNT_MANAGEMENT = "account_management",
     SETTINGS_CONTROLS = "settings_controls",
+    SMART_PLAYLIST = "smart_playlist",
 )

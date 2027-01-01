@@ -42,6 +42,10 @@ pub fn handle_command(
                     let res = ext.requested_recommendations(req).map_err(|e| extism_pdk::Error::msg(format!("Error: {:?}", e)))?;
                     Response::RequestedRecommendations(res)
                 }
+                Event::RequestedSmartPlaylist(req) => {
+                    let res = ext.requested_smart_playlist(req).map_err(|e| extism_pdk::Error::msg(format!("Error: {:?}", e)))?;
+                    Response::RequestedSmartPlaylist(res)
+                }
                 Event::RequestedSongFromId(req) => {
                     let res = ext.requested_song_from_id(req).map_err(|e| extism_pdk::Error::msg(format!("Error: {:?}", e)))?;
                     Response::RequestedSongFromId(res)

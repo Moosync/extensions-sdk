@@ -93,6 +93,14 @@ def handle_extension_command() -> int:
                 getattr(response, "requested_recommendations").CopyFrom(res)
                 extism.output_bytes(response.SerializeToString())
         return 0
+    if which == "requested_smart_playlist":
+        handler = getattr(inst, "requested_smart_playlist", None)
+        if handler is not None:
+            res = handler(getattr(cmd, "requested_smart_playlist"))
+            if res is not None:
+                getattr(response, "requested_smart_playlist").CopyFrom(res)
+                extism.output_bytes(response.SerializeToString())
+        return 0
     if which == "requested_song_from_id":
         handler = getattr(inst, "requested_song_from_id", None)
         if handler is not None:

@@ -133,6 +133,8 @@ import {
   ClearQueueResponse,
   PlayQueueIndexRequest,
   PlayQueueIndexResponse,
+  PreloadSongsRequest,
+  PreloadSongsResponse,
   DeletePlaylistRequest,
   DeletePlaylistResponse,
   RenamePlaylistRequest,
@@ -1343,6 +1345,24 @@ export async function playQueueIndex(req?: PlayQueueIndexRequest): Promise<PlayQ
     })
   );
   if (response.response.case === "playQueueIndex") {
+    return response.response.value;
+  }
+  return undefined;
+}
+
+/**
+ * Schedules songs for background preload and audio caching (requires PlayerControls scope).
+ */
+export async function preloadSongs(req?: PreloadSongsRequest): Promise<PreloadSongsResponse | undefined> {
+  const response = await sendMainCommand(
+    new MainCommand({
+      command: {
+        case: "preloadSongs",
+        value: req ?? new PreloadSongsRequest(),
+      },
+    })
+  );
+  if (response.response.case === "preloadSongs") {
     return response.response.value;
   }
   return undefined;

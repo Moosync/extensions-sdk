@@ -137,6 +137,22 @@ func handle_extension_command() int32 {
 			pdk.SetError(errors.New("Not implemented"))
 			return 1
 		}
+	case *extensions.ExtensionCommand_RequestedSmartPlaylist:
+		if h, ok := extension.(interface {
+			RequestedSmartPlaylist(req *extensions.RequestedSmartPlaylistRequest) (*extensions.RequestedSmartPlaylistResponse, error)
+		}); ok {
+			res, err := h.RequestedSmartPlaylist(e.RequestedSmartPlaylist)
+			if err != nil {
+				pdk.SetError(err)
+				return 1
+			}
+			resp.Response = &extensions.ExtensionCommandResponse_RequestedSmartPlaylist{
+				RequestedSmartPlaylist: res,
+			}
+		} else {
+			pdk.SetError(errors.New("Not implemented"))
+			return 1
+		}
 	case *extensions.ExtensionCommand_RequestedSongFromId:
 		if h, ok := extension.(interface {
 			RequestedSongFromId(req *extensions.RequestedSongFromIdRequest) (*extensions.RequestedSongFromIdResponse, error)

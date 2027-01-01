@@ -18,6 +18,8 @@ import {
   RequestedAlbumSongsResponse,
   RequestedRecommendationsRequest,
   RequestedRecommendationsResponse,
+  RequestedSmartPlaylistRequest,
+  RequestedSmartPlaylistResponse,
   RequestedSongFromIdRequest,
   RequestedSongFromIdResponse,
   PlaybackDetailsRequestedRequest,
@@ -117,6 +119,10 @@ export interface Provider {
    */
   requestedRecommendations?(req: RequestedRecommendationsRequest): Promise<RequestedRecommendationsResponse> | RequestedRecommendationsResponse;
   /**
+   * Generates tracks dynamically for a smart playlist configuration.
+   */
+  requestedSmartPlaylist?(req: RequestedSmartPlaylistRequest): Promise<RequestedSmartPlaylistResponse> | RequestedSmartPlaylistResponse;
+  /**
    * Fetches full song metadata for a provider-specific track ID.
    */
   requestedSongFromId?(req: RequestedSongFromIdRequest): Promise<RequestedSongFromIdResponse> | RequestedSongFromIdResponse;
@@ -194,6 +200,13 @@ export interface ProviderEvents {
   "requestedRecommendations": {
     req: RequestedRecommendationsRequest;
     resp: RequestedRecommendationsResponse;
+  };
+  /**
+   * Generates tracks dynamically for a smart playlist configuration.
+   */
+  "requestedSmartPlaylist": {
+    req: RequestedSmartPlaylistRequest;
+    resp: RequestedSmartPlaylistResponse;
   };
   /**
    * Fetches full song metadata for a provider-specific track ID.

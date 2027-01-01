@@ -64,6 +64,10 @@ pub trait Provider {
     fn requested_recommendations(&self, req: RequestedRecommendationsRequest) -> MoosyncResult<RequestedRecommendationsResponse> {
         Err("Not implemented".into())
     }
+    /// Generates tracks dynamically for a smart playlist configuration.
+    fn requested_smart_playlist(&self, req: RequestedSmartPlaylistRequest) -> MoosyncResult<RequestedSmartPlaylistResponse> {
+        Err("Not implemented".into())
+    }
     /// Fetches full song metadata for a provider-specific track ID.
     fn requested_song_from_id(&self, req: RequestedSongFromIdRequest) -> MoosyncResult<RequestedSongFromIdResponse> {
         Err("Not implemented".into())
@@ -1531,6 +1535,26 @@ pub fn play_queue_index(req: PlayQueueIndexRequest) -> MoosyncResult<PlayQueueIn
         }
 
         if let Some(main_command_response::Response::PlayQueueIndex(data)) = res.response {
+            return Ok(data);
+        }
+
+        Err(MoosyncError::String("Host returned invalid response".into()))
+    }
+}
+/// Schedules songs for background preload and audio caching (requires PlayerControls scope).
+pub fn preload_songs(req: PreloadSongsRequest) -> MoosyncResult<PreloadSongsResponse> {
+    unsafe {
+        let cmd = MainCommand {
+            command: Some(main_command::Command::PreloadSongs(req)),
+        };
+        let Prost(res) = raw_host::send_main_command(Prost(cmd))
+            .map_err(|e| MoosyncError::String(e.to_string()))?;
+
+        if let Some(main_command_response::Response::Error(e)) = res.response {
+            return Err(MoosyncError::String(e.message));
+        }
+
+        if let Some(main_command_response::Response::PreloadSongs(data)) = res.response {
             return Ok(data);
         }
 
